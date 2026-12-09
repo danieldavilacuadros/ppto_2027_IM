@@ -30,19 +30,27 @@ const leer = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k)
 const guardarLS = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
 
 /** Suma las piezas del motor por tarjeta (sede o negocio sin sede) y negocio. */
+/** negocios que se abren por marca al hacer clic en su título */
+const POR_MARCA: Neg[] = ['unid', 'posv', 'fin']
+const vacio = (n: Neg): Valores => [n === 'fin' ? null : 0, 0, 0, 0, 0]
+function sumar(v: Valores, p: Pieza) {
+  if (v[0] != null) v[0] += Number(p.vol?.[12]) || 0
+  v[1] += Number(p.fact?.[12]) || 0; v[2] += Number(p.mb?.[12]) || 0; v[3] += Number(p.mc?.[12]) || 0
+  v[4] += (Number(p.mc?.[12]) || 0) + (Number(p.gs?.[12]) || 0) // RO = MC + gastos de sede (en negativo)
+}
 function armarDatos(piezas: Pieza[]) {
   const D: Record<string, Partial<Record<Neg, Valores>>> = {}
+  /** sede → negocio → marca (solo Unidades, Posventa y Financiamiento) */
+  const DM: Record<string, Partial<Record<Neg, Record<string, Valores>>>> = {}
   for (const p of piezas) {
     const n = NEG_PIEZA[p.negocio]; if (!n) continue
     const t = n === 'semi' ? 'Seminuevos' : n === 'lub' ? 'Lubricantes' : p.sede; if (!t) continue
-    const v = (D[t] ??= {})[n] ??= [n === 'fin' ? null : 0, 0, 0, 0, 0]
-    if (v[0] != null) v[0] += Number(p.vol?.[12]) || 0
-    v[1] += Number(p.fact?.[12]) || 0; v[2] += Number(p.mb?.[12]) || 0; v[3] += Number(p.mc?.[12]) || 0
-    v[4] += (Number(p.mc?.[12]) || 0) + (Number(p.gs?.[12]) || 0) // RO = MC + gastos de sede (en negativo)
+    sumar((D[t] ??= {})[n] ??= vacio(n), p)
+    if (POR_MARCA.includes(n)) { const m = p.marca ?? 'Sin marca'; sumar(((DM[t] ??= {})[n] ??= {})[m] ??= vacio(n), p) }
   }
   const sedes = Object.keys(D).filter((s) => s !== 'Seminuevos' && s !== 'Lubricantes')
     .sort((a, b) => (ORDEN.indexOf(a) + 1 || 99) - (ORDEN.indexOf(b) + 1 || 99) || a.localeCompare(b))
-  return { D, sedes }
+  return { D, DM, sedes }
 }
 
 function Multi<K extends string>({ id, titulo, todos, items, sel, onCambio, abierto, setAbierto }: {
@@ -77,6 +85,20 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
   const [fSede, setFSede] = useState<string[]>(() => leer('ppto-sis-fsede'))
   const [fMet, setFMet] = useState<Met[]>(() => leer('ppto-sis-fmet') as Met[])
   const [abierto, setAbierto] = useState('')
+  // detalle por marca: sede (o «Global») y negocio; «saliendo» anima la vuelta antes de cambiar de vista
+  const [detalle, setDetalle] = useState<{ s: string; n: Neg } | null>(null)
+  const [saliendo, setSaliendo] = useState(false)
+  const arriba = useRef<HTMLDivElement>(null)
+  const reducido = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const ir = (d: { s: string; n: Neg } | null) => {
+    const cambiar = () => { setDetalle(d); setSaliendo(false); arriba.current?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'start' }) }
+    if (reducido) { cambiar(); return }
+    setSaliendo(true); window.setTimeout(cambiar, 260)
+  }
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && detalle) ir(null) }
+    document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
+  })
   useEffect(() => { guardarLS('ppto-sis-fneg', fNeg); guardarLS('ppto-sis-fsede', fSede); guardarLS('ppto-sis-fmet', fMet) }, [fNeg, fSede, fMet])
   useEffect(() => {
     const cerrar = () => setAbierto(''), esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto('') }
@@ -95,7 +117,7 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
   if (error) return <p className="pp-vacio malo">No se pudo cargar el presupuesto: {error}</p>
   if (!datos) return <p className="pp-vacio">Calculando el presupuesto de toda la empresa…</p>
 
-  const { D, sedes } = datos
+  const { D, DM, sedes } = datos
   const okNeg = (n: Neg) => !fNeg.length || fNeg.includes(n), okSede = (s: string) => !fSede.length || fSede.includes(s)
   const mets = (Object.keys(MET) as Met[]).filter((m) => !fMet.length || fMet.includes(m))
   const todos = !fNeg.length && !fSede.length
@@ -124,7 +146,9 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
         const v = vals[n]
         return (
           <div key={n} className="pp-neg" style={{ ['--c' as string]: COL[n] }}>
-            <b>{NEG[n]}</b>
+            {v && POR_MARCA.includes(n) && (c.s === 'Global' || DM[c.s]?.[n])
+              ? <button type="button" className="pp-abrir" onClick={() => ir({ s: c.s, n })} title={`Ver ${NEG[n]} por marca`}><b>{NEG[n]}</b><span aria-hidden="true">por marca ›</span></button>
+              : <b>{NEG[n]}</b>}
             {mets.filter((m) => DE_NEG.includes(m) && (m !== 'vol' || VOL[n])).map((m) => {
               const i = DE_NEG.indexOf(m), lab = m === 'vol' ? '# ' + VOL[n] : MET[m], conPct = CON_PCT.includes(m)
               if (!v) return <div key={m} className="pp-kv"><i>{lab}</i><span className="pv">Pendiente</span>{conPct ? <em className="pp-pct pp-pp">%</em> : <em />}</div>
@@ -148,6 +172,51 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
   )
   const cols = `repeat(${cards.length + (solos.length ? 1 : 0)},minmax(0,1fr))${todas.length > 1 ? ' minmax(0,1.6fr)' : ''}`
 
+  // ── detalle por marca de un negocio (en una sede o en todas las sedes visibles)
+  const vistaDetalle = (() => {
+    if (!detalle) return null
+    const { s, n } = detalle
+    const fuentes = s === 'Global' ? cards.map((c) => c.s) : [s]
+    const marcas: Record<string, Valores> = {}
+    fuentes.forEach((sd) => Object.entries(DM[sd]?.[n] ?? {}).forEach(([m, v]) => {
+      const t = marcas[m] ??= vacio(n); v.forEach((x, i) => { if (x != null && t[i] != null) (t[i] as number) += x })
+    }))
+    const lista = Object.entries(marcas).sort((a, b) => b[1][1] - a[1][1])
+    const tot = lista.reduce((t, [, v]) => { v.forEach((x, i) => { if (x != null && t[i] != null) (t[i] as number) += x }); return t }, vacio(n))
+    const maxM = Math.max(...lista.map(([, v]) => v[1]), 1)
+    const filas = (v: Valores) => mets.filter((m) => DE_NEG.includes(m) && (m !== 'vol' || VOL[n])).map((m) => {
+      const i = DE_NEG.indexOf(m), x = v[i], neg = x != null && x < 0
+      return <div key={m} className="pp-kv"><i>{m === 'vol' ? '# ' + VOL[n] : MET[m]}</i><span className={neg ? 'n' : ''}>{fmt(x)}</span>{CON_PCT.includes(m) ? <em className={'pp-pct' + (neg ? ' n' : '')}>{pct(x ?? 0, v[1])}</em> : <em />}</div>
+    })
+    const titulo = s === 'Global' ? 'Todas las sedes' : nombre(s)
+    return (
+      <div className={'pp-detalle' + (saliendo ? ' pp-sale' : '')} style={{ ['--c' as string]: COL[n] }}>
+        <div className="pp-det-cab pp-anim" style={{ ['--i' as string]: 0 }}>
+          <button type="button" className="pp-volver" onClick={() => ir(null)}>‹ Volver a las sedes</button>
+          <div><h2>{titulo} · {NEG[n]} <span>por marca</span></h2>
+            <p>{lista.length} marca{lista.length === 1 ? '' : 's'} · {mill(tot[1])} de facturación · RO {mill(tot[4])} ({pct(tot[4], tot[1])})</p></div>
+        </div>
+        <div className="pp-marcas">
+          {lista.map(([m, v], k) => (
+            <article key={m} className="pp-sede pp-anim" style={{ ['--i' as string]: k + 1 }}>
+              <div className="pp-cab"><span className="pp-pos">{m.slice(0, 2).toUpperCase()}</span><h2>{m}</h2></div>
+              <div className="pp-tot">{mill(v[1])}<small>{pct(v[1], tot[1])} de {NEG[n].toLowerCase()}</small></div>
+              <div className="pp-barra" role="img" aria-label={`Participación: ${pct(v[1], tot[1])}`}><div style={{ width: `${(v[1] / maxM * 100).toFixed(1)}%` }} /></div>
+              <div className="pp-neg">{filas(v)}</div>
+            </article>
+          ))}
+          <article className="pp-sede global pp-anim" style={{ ['--i' as string]: lista.length + 1 }}>
+            <div className="pp-cab"><span className="pp-pos">Σ</span><h2>Total {NEG[n].toLowerCase()}</h2></div>
+            <div className="pp-tot">{mill(tot[1])}<small>{titulo}</small></div>
+            <div className="pp-barra"><div style={{ width: '100%' }} /></div>
+            <div className="pp-neg">{filas(tot)}</div>
+          </article>
+        </div>
+        {n === 'posv' && <p className="pp-nota">Posventa por marca suma Repuestos, Taller y PyP; los pasos vehiculares son de Taller.</p>}
+      </div>
+    )
+  })()
+
   return (
     <>
       {filtros}
@@ -165,8 +234,9 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
           {okNeg('unid') && uni > 0 && <div className="pp-kpi"><span>Vehículos nuevos</span><b>{fmt(uni)}</b><i>unidades en el año</i></div>}
         </div>
       </section>
-      {todas.length ? (
-        <div className="pp-tablero" style={{ ['--cols' as string]: cols }}>
+      <div ref={arriba} />
+      {detalle ? vistaDetalle : todas.length ? (
+        <div className={'pp-tablero pp-entra' + (saliendo ? ' pp-sale' : '')} style={{ ['--cols' as string]: cols }}>
           {cards.map((c) => tarjeta(c, D[c.s], INI[c.s] ?? c.s.slice(0, 2), '', maxF, nombre(c.s)))}
           {solos.length > 0 && <div className="pp-pila">{solos.map((c) => tarjeta(c, D[c.s], INI[c.s], 'solo', maxF, c.s))}</div>}
           {todas.length > 1 && tarjeta({ s: 'Global', negs: negsG, pend: [], fact: T.fact }, G, 'G', 'global', T.fact, 'Global')}
