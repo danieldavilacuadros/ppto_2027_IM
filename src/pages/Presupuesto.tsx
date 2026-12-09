@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { useCatalogo } from '../lib/catalogo'
+import { usePermisos } from '../lib/permisos'
 import { calcularBase, agrupar, type Pieza, type Serie } from '../resumen/motor'
 import { cargarDatosResumen, type DatosResumen } from '../resumen/cargar'
 import './presupuesto.css'
@@ -80,7 +81,7 @@ function Multi<K extends string>({ id, titulo, todos, items, sel, onCambio, abie
   )
 }
 
-function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> | null; error: string; emp: { ron: Serie | null; rej: Serie | null } }) {
+function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armarDatos> | null; error: string; emp: { ron: Serie | null; rej: Serie | null }; propio: boolean }) {
   const [fNeg, setFNeg] = useState<Neg[]>(() => leer('ppto-sis-fneg') as Neg[])
   const [fSede, setFSede] = useState<string[]>(() => leer('ppto-sis-fsede'))
   const [fMet, setFMet] = useState<Met[]>(() => leer('ppto-sis-fmet') as Met[])
@@ -158,7 +159,7 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
           </div>
         )
       })}
-      {cls === 'global' && mets.some((m) => m === 'ron' || m === 'rej') && (
+      {cls === 'global' && !propio && mets.some((m) => m === 'ron' || m === 'rej') && (
         <div className="pp-neg pp-empresa" style={{ ['--c' as string]: '#1F1E1B' }}>
           <b>Empresa</b>
           {(['ron', 'rej'] as Met[]).filter((m) => mets.includes(m)).map((m) => {
@@ -221,16 +222,16 @@ function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> |
     <>
       {filtros}
       <section className="pp-total" aria-label="Total Presupuesto Incamotors">
-        <h2><span className="pp-pos">IM</span>Total Presupuesto Incamotors <span className="pp-moneda mini">US$ sin IGV</span></h2>
+        <h2><span className="pp-pos">IM</span>{propio ? 'Total de tu presupuesto' : 'Total Presupuesto Incamotors'} <span className="pp-moneda mini">US$ sin IGV</span></h2>
         <div className="pp-kpis">
           <div className="pp-kpi oro"><span>Facturación</span><b>{mill(T.fact)}</b><i>{todas.length} etiqueta{todas.length === 1 ? '' : 's'} visibles</i></div>
           <div className="pp-kpi"><span>MB</span><b>{mill(T.mb)}</b><i><strong>{pct(T.mb, T.fact)}</strong> de la facturación</i></div>
           <div className="pp-kpi"><span>MC</span><b>{mill(T.mc)}</b><i><strong>{pct(T.mc, T.fact)}</strong> de la facturación</i></div>
           <div className="pp-kpi"><span>RO</span><b>{mill(T.ro)}</b><i><strong>{pct(T.ro, T.fact)}</strong> de la facturación</i></div>
-          {emp.ron && todos ? <div className="pp-kpi"><span>RON</span><b>{mill(emp.ron[12])}</b><i>Toda la empresa · después de estructura</i></div>
+          {!propio && <>{emp.ron && todos ? <div className="pp-kpi"><span>RON</span><b>{mill(emp.ron[12])}</b><i>Toda la empresa · después de estructura</i></div>
             : <div className="pp-kpi pend"><span>RON</span><b>{emp.ron ? 'Solo empresa' : 'Pendiente'}</b><i>{emp.ron ? 'Quita los filtros para verlo' : 'Falta cargar FU-003 Estructura'}</i></div>}
           {emp.rej && todos ? <div className="pp-kpi"><span>Resul. Ejercicio</span><b>{mill(emp.rej[12])}</b><i>Tras 8% participación y 29.5% IR</i></div>
-            : <div className="pp-kpi pend"><span>Resul. Ejercicio</span><b>{emp.rej ? 'Solo empresa' : 'Pendiente'}</b><i>RON − 8% participación − 29.5% IR</i></div>}
+            : <div className="pp-kpi pend"><span>Resul. Ejercicio</span><b>{emp.rej ? 'Solo empresa' : 'Pendiente'}</b><i>RON − 8% participación − 29.5% IR</i></div>}</>}
           {okNeg('unid') && uni > 0 && <div className="pp-kpi"><span>Vehículos nuevos</span><b>{fmt(uni)}</b><i>unidades en el año</i></div>}
         </div>
       </section>
@@ -380,7 +381,27 @@ export default function Presupuesto() {
     return () => { vivo = false }
   }, [])
   const b = useMemo(() => base && cat ? calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, false) : null, [base, cat])
-  const datos = useMemo(() => b ? armarDatos(b.piezas) : null, [b])
+  // cada usuario ve solo lo que le corresponde (sus sedes, marcas y negocios); administración y gerencia ven toda la empresa
+  const perm = usePermisos()
+  const { esGerente } = useSesion()
+  const propio = perm.listo && !esGerente && !(perm.esAdmin && !perm.previa)
+  const datos = useMemo(() => {
+    if (!b || !perm.listo) return null
+    if (!propio) return armarDatos(b.piezas)
+    const LIN: Partial<Record<Pieza['negocio'], string>> = { unidades: 'unidades', ife: 'ife', posv: 'posventa', semi: 'seminuevos', lub: 'lubricantes' }
+    const mias = b.piezas.filter((p) => {
+      const l = LIN[p.negocio]; if (!l) return false
+      if (p.negocio === 'lub') return perm.ver('lubricantes', '*', 'total')
+      if (p.negocio === 'semi') return perm.ver('seminuevos', p.sede ?? '*', '*')
+      return perm.ver(l, p.sede ?? '*', p.marca ?? '*') || perm.ver(l, p.sede ?? '*', '*')
+    }).map((p) => {
+      // los gastos comunes de la sede solo los ve quien ve el consolidado de la sede: si no, RO = MC
+      const l = LIN[p.negocio]!
+      return (p.negocio === 'unidades' || p.negocio === 'ife') && !perm.ver(l, p.sede ?? '*', '*') ? { ...p, gs: undefined } : p
+    })
+    return armarDatos(mias)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b, perm.listo, propio, perm.verComo?.id])
   // RON y resultado del ejercicio: solo para toda la empresa (con FU-003 cargado)
   const emp = useMemo(() => { const k = b ? agrupar(b, { sedes: [], marcas: [], negocios: [] }).kpi : null; return { ron: k?.ron ?? null, rej: k?.rej ?? null } }, [b])
 
@@ -388,14 +409,14 @@ export default function Presupuesto() {
     <div className="pp">
       <header className="pp-hero">
         <div className="pp-top">
-          <h1>Presupuesto 2027 por sede</h1><span className="pp-moneda">US$ sin IGV</span><small>Año completo · cifras en vivo del sistema</small>
+          <h1>{propio ? 'Tu presupuesto 2027' : 'Presupuesto 2027 por sede'}</h1><span className="pp-moneda">US$ sin IGV</span><small>Año completo · cifras en vivo del sistema</small>
           <nav className="pp-tabs" aria-label="Vistas">
             <button type="button" aria-current={pest === 'metodologia' ? 'page' : undefined} onClick={() => setPest('metodologia')}>Metodología</button>
             <button type="button" aria-current={pest === 'ppto' ? 'page' : undefined} onClick={() => setPest('ppto')}>PPTO 2027</button>
           </nav>
         </div>
       </header>
-      {pest === 'metodologia' ? <Metodologia /> : <PorSede datos={datos} error={error} emp={emp} />}
+      {pest === 'metodologia' ? <Metodologia /> : <PorSede datos={datos} error={error} emp={emp} propio={propio} />}
     </div>
   )
 }

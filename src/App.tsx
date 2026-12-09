@@ -7,12 +7,12 @@ import Configuracion from './pages/config/Configuracion'
 import Formatos from './pages/Formatos'
 import Ayuda from './pages/Ayuda'
 import Cuenta from './pages/Cuenta'
-import Resumen from './pages/Resumen'
+// import Resumen from './pages/Resumen'  // Resumen anterior, deshabilitado de momento
 import Presupuesto from './pages/Presupuesto'
 import { VerComoAviso } from './components/VerComo'
 
 export default function App() {
-  const { cargando, session, perfil, esAdmin, veResumen, salir } = useSesion()
+  const { cargando, session, perfil, esAdmin, salir } = useSesion()
   // Formatos usa todo el ancho de la pantalla para que la hoja muestre más meses
   const ruta = useLocation().pathname
   const ancho = ruta.startsWith('/formatos') || ruta.startsWith('/resumen') || ruta.startsWith('/ppto')
@@ -52,10 +52,9 @@ export default function App() {
         <div className="marca"><b>Presupuesto 2027</b><span>Incamotors</span></div>
         <nav className="tabs" aria-label="Secciones">
           <NavLink to="/" end>Inicio</NavLink>
-          {veResumen && <NavLink to="/resumen">Resumen</NavLink>}
-          {veResumen && <NavLink to="/ppto">PPTO 2027</NavLink>}
+          <NavLink to="/ppto">Resumen</NavLink>
           <NavLink to="/formatos">Formatos</NavLink>
-          <NavLink to="/ayuda">Ayuda</NavLink>
+          <NavLink to="/ayuda">Manual de uso</NavLink>
           {esAdmin && <NavLink to="/configuracion">Configuración</NavLink>}
         </nav>
         <div className="quien">
@@ -68,8 +67,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Inicio />} />
           <Route path="/formatos" element={<Formatos />} />
-          <Route path="/resumen" element={veResumen ? <Resumen /> : <Navigate to="/" replace />} />
-          <Route path="/ppto" element={veResumen ? <Presupuesto /> : <Navigate to="/" replace />} />
+          {/* el Resumen anterior queda deshabilitado de momento (se conserva el código) */}
+          <Route path="/resumen" element={<Navigate to="/ppto" replace />} />
+          <Route path="/ppto" element={<Presupuesto />} />
           <Route path="/ayuda" element={<Ayuda />} />
           <Route path="/cuenta" element={<Cuenta />} />
           <Route path="/configuracion/*" element={esAdmin ? <Configuracion /> : <Navigate to="/" replace />} />

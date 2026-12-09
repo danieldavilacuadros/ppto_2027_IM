@@ -499,3 +499,10 @@ tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);co
 .av-chk.ok{color:#8A6418}.av-chk.fin{color:var(--emp)}.av-chk.no{color:var(--gris-2)}.av-chk.re{color:var(--err)}
 .av-t tr.av-fin td{background:var(--emp-soft)}
 .av-t tr.av-sin td:first-child{box-shadow:inset 3px 0 0 var(--err)}
+
+/* Inicio › Tu avance */
+.mi-av-cab{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.mi-av-num{text-align:right}.mi-av-num b{font-size:30px;font-weight:800;color:var(--emp)}.mi-av-num small{font-size:15px;color:var(--muted)}
+.mi-av-num span{display:block;font-size:12.5px;color:var(--muted)}
+.mi-av-barra{display:block;height:10px;border-radius:99px;background:linear-gradient(90deg,var(--emp) var(--p),var(--oro) var(--p) var(--q),var(--gris-1) var(--q))}
+.av-chk.no{color:var(--muted)}

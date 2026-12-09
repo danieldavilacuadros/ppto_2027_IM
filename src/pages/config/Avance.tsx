@@ -11,7 +11,7 @@ interface LogRow { id: number; formato: string; hoja: string; sede: string; alca
 interface Item { k: string; formato: string; hoja: string; sede: string; alcance: string; resp: string[]; fila?: HojaRow }
 
 /** Hojas que corresponden a cada acceso con «edita» (línea → formato y hojas). */
-function hojasDeAcceso(linea: string, sede: string, alcance: string): [string, string][] {
+export function hojasDeAcceso(linea: string, sede: string, alcance: string): [string, string][] {
   if (alcance.startsWith('@')) return []
   const marca = sede !== '*' && alcance !== '*'
   switch (linea) {

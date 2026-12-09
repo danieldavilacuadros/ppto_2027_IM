@@ -38,7 +38,7 @@ export default function Formatos() {
   // solo los formatos donde la persona tiene alguna hoja asignada
   const visibles = perm.listo ? FORMATOS.filter((f) => perm.tieneLinea(f.linea)) : FORMATOS
   const fmt: FormatoDef = visibles.find((f) => f.id === fmtId) ?? visibles[0] ?? FORMATOS[0]
-  const [hojaId, setHojaId] = useState('marca')
+  const [hojaId, setHojaId] = useState(() => { const h = leerLS('ppto-hoja'); try { localStorage.removeItem('ppto-hoja') } catch { /* nada */ } return h || 'marca' })
   // FU-003: áreas de backoffice (hojas de la línea «empresa», se crean en Configuración › Áreas)
   const areasTodas = cat?.lineas.find((l) => l.id === 'empresa')?.extras ?? []
   const areasVis = perm.listo ? areasTodas.filter(([k]) => perm.ver('empresa', '*', k)) : []

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { sb } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { useCatalogo } from '../lib/catalogo'
 import type { Acceso, Jefatura } from '../lib/tipos'
 import { VerComoSelector } from '../components/VerComo'
+import { hojasDeAcceso } from './config/Avance'
+import { FORMATOS } from '../formatos/registro'
 
 /** Resumen de lo que ve y edita el usuario conectado; administración puede «ver como» otro usuario. */
 export default function Inicio() {
@@ -67,6 +69,7 @@ function ResumenPermisos({ perfilId }: { perfilId: string }) {
       {misJefaturas.length > 0 && (
         <p className="muted">Jefe de: {misJefaturas.map((j) => <span key={j.id} className="tg e" style={{ marginRight: 4 }}>{j.nombre} · {j.sede}</span>)}</p>
       )}
+      <MiAvance accesos={accesos} />
       <div className="grid-cards">
         {(cat?.lineas ?? []).filter((l) => accesos.some((a) => a.linea === l.id)).map((l) => {
           const xs = accesos.filter((a) => a.linea === l.id)
@@ -89,6 +92,59 @@ function ResumenPermisos({ perfilId }: { perfilId: string }) {
           )
         })}
       </div>
+    </div>
+  )
+}
+
+interface Fila { formato: string; hoja: string; sede: string; alcance: string; actualizado_en: string; finalizado: boolean; finalizado_en: string | null }
+const fecha = (x?: string | null) => x ? new Date(x).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+const tit = (x: string) => x.charAt(0) + x.slice(1).toLowerCase()
+
+/** Las hojas que la persona debe llenar, con su avance: si ya la editó y si ya la cerró como versión final. */
+function MiAvance({ accesos }: { accesos: Acceso[] }) {
+  const { cat } = useCatalogo()
+  const nav = useNavigate()
+  const [filas, setFilas] = useState<Fila[] | null>(null)
+  const esperadas = accesos.filter((a) => a.puede_editar).flatMap((a) => hojasDeAcceso(a.linea, a.sede, a.alcance).map(([f, h]) => ({ formato: f, hoja: h, sede: a.sede, alcance: a.alcance })))
+  const formatos = [...new Set(esperadas.map((e) => e.formato))].join(',')
+  useEffect(() => {
+    if (!formatos) { setFilas([]); return }
+    sb().from('hojas').select('formato, hoja, sede, alcance, actualizado_en, finalizado, finalizado_en').eq('anio', 2027).in('formato', formatos.split(',')).range(0, 4999)
+      .then(({ data }) => setFilas((data ?? []) as Fila[]))
+  }, [formatos])
+  if (!esperadas.length) return null
+  if (!filas) return <p className="muted">Cargando tu avance…</p>
+  const areas = new Map(cat?.lineas.find((l) => l.id === 'empresa')?.extras ?? [])
+  const items = esperadas.map((e) => ({ ...e, fila: filas.find((f) => f.formato === e.formato && f.hoja === e.hoja && f.sede === e.sede && f.alcance === e.alcance) }))
+  const fin = items.filter((i) => i.fila?.finalizado).length, edit = items.filter((i) => i.fila).length
+  const nomHoja = (f: string, h: string) => FORMATOS.find((x) => x.id === f)?.hojas.find((x) => x.id === h)?.nombre ?? h
+  const abrir = (i: typeof items[number]) => {
+    try {
+      localStorage.setItem('ppto-fmt', i.formato); localStorage.setItem('ppto-hoja', i.hoja)
+      if (i.sede !== '*') localStorage.setItem('ppto-sede', i.sede)
+      if (i.formato === 'FU-003' && i.hoja === 'area') localStorage.setItem('ppto-area', i.alcance)
+      else if (i.alcance !== '*' && i.sede !== '*') localStorage.setItem('ppto-marca', i.alcance)
+    } catch { /* sin almacenamiento */ }
+    nav('/formatos')
+  }
+  return (
+    <div className="card stack mi-av">
+      <div className="mi-av-cab">
+        <div><h3>Tu avance</h3><p className="muted small">Cada hoja que te toca llenar. Cuando la termines, entra y pulsa «✓ Versión final»: queda cerrada hasta que administración la reabra.</p></div>
+        <div className="mi-av-num"><b>{fin}<small> / {items.length}</small></b><span>en versión final</span></div>
+      </div>
+      <i className="mi-av-barra" style={{ ['--p' as string]: `${fin / items.length * 100}%`, ['--q' as string]: `${edit / items.length * 100}%` }} />
+      <div className="scroll"><table className="ctab">
+        <thead><tr><th>Formato</th><th>Hoja</th><th>Editada</th><th>Versión final</th><th /></tr></thead>
+        <tbody>{items.map((i) => (
+          <tr key={`${i.formato}|${i.hoja}|${i.sede}|${i.alcance}`} className={i.fila?.finalizado ? 'av-fin' : ''}>
+            <td className="nowrap"><b>{i.formato}</b></td>
+            <td>{[nomHoja(i.formato, i.hoja), i.sede !== '*' ? tit(i.sede) : '', i.alcance !== '*' && i.alcance !== i.hoja ? (areas.get(i.alcance) ?? i.alcance) : ''].filter(Boolean).join(' · ')}</td>
+            <td>{i.fila ? <span className="av-chk ok">✓ <small>{fecha(i.fila.actualizado_en)}</small></span> : <span className="av-chk no">Pendiente</span>}</td>
+            <td>{i.fila?.finalizado ? <span className="av-chk fin">✓ <small>{fecha(i.fila.finalizado_en)}</small></span> : <span className="av-chk no">—</span>}</td>
+            <td><button type="button" className="btn sm" onClick={() => abrir(i)}>Abrir</button></td>
+          </tr>))}</tbody>
+      </table></div>
     </div>
   )
 }
