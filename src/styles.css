@@ -523,3 +523,7 @@ tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);co
 .rt-ley{display:inline-flex;align-items:center;gap:5px;font-weight:500;color:var(--muted)}
 .rt-ley i{display:inline-block;width:14px;height:10px;border-radius:3px}
 .rt-ley i.rt-b2{background:#D2EBDB}.rt-ley i.rt-m2{background:#F6D7D3}
+
+/* % debajo del resultado (MC / RO): fondo grafito y letra clara legible */
+.fmt tr.sub.mc + tr.pct td,.fmt tr.sub.mc + tr.pct td.c-rub,.fmt .sheet tr.sub.mc + tr.pct td.c-yr{background:var(--grafito-2);color:#E9DFC6;border-top:0;border-bottom:1.5px solid var(--oro);font-weight:600}
+.fmt tr.sub.mc + tr.pct td.c-yr{color:var(--oro-claro)}
