@@ -18,6 +18,14 @@ export default function Usuarios({ cfg }: { cfg: Cfg }) {
   const nav = useNavigate()
   const [nuevo, setNuevo] = useState({ nombre: '', cargo: '', email: '' })
   const [confirmar, setConfirmar] = useState<string | null>(null)
+  // restablecer contraseña: a quién, la clave temporal que escribe administración y el resultado
+  const [reset, setReset] = useState<{ id: string; clave: string; msg: string; ok?: boolean } | null>(null)
+
+  async function restablecer(p: Perfil) {
+    if (!reset || reset.clave.length < 8) { setReset((r) => r && { ...r, msg: 'Mínimo 8 caracteres.' }); return }
+    const { error } = await sb().rpc('restablecer_clave', { p_perfil: p.id, p_clave: reset.clave })
+    setReset({ id: p.id, clave: '', ok: !error, msg: error ? error.message : `Listo: ${p.nombre || p.email} entra con la contraseña temporal y el sistema le pedirá cambiarla.` })
+  }
 
   async function guardar(p: Perfil, cambio: Partial<Perfil>) {
     cfg.setPerfiles((ps) => ps.map((x) => (x.id === p.id ? { ...p, ...cambio } : x)))
@@ -75,6 +83,14 @@ export default function Usuarios({ cfg }: { cfg: Cfg }) {
                   <td><span className="tg">{p.rol === 'usuario' ? resumen(p.id) : p.rol === 'gerente' ? 'Todo, solo lectura · Resumen' : 'Todo (administración)'}</span></td>
                   <td className="nowrap">
                     <button className="btn sm" onClick={() => nav(`../permisos?u=${p.id}`)} disabled={p.rol !== 'usuario'}>Permisos</button>{' '}
+                    {est !== 'sin_invitar' && p.id !== yo?.id && !bloqueado &&
+                      <button className="btn sm" onClick={() => setReset(reset?.id === p.id ? null : { id: p.id, clave: '', msg: '' })}>Restablecer contraseña</button>}{' '}
+                    {reset?.id === p.id && <span className="reset-clave">
+                      {!reset.ok && <><input className="cin borde" type="text" autoComplete="off" placeholder="Contraseña temporal (mín. 8)" aria-label={`Contraseña temporal para ${p.nombre || p.email}`}
+                        value={reset.clave} onChange={(e) => setReset({ ...reset, clave: e.target.value, msg: '' })} onKeyDown={(e) => e.key === 'Enter' && void restablecer(p)} />
+                        <button className="btn sm pri" onClick={() => void restablecer(p)}>Guardar</button></>}
+                      {reset.msg && <small className={reset.ok ? 'ok' : 'malo'}>{reset.msg}</small>}
+                    </span>}
                     {esAdminTotal && est === 'sin_invitar' && p.id !== yo?.id &&
                       <button className="btn sm warn" onClick={() => void borrar(p)}>{confirmar === p.id ? '¿Eliminar? Sí' : 'Eliminar'}</button>}
                   </td>
@@ -96,7 +112,7 @@ export default function Usuarios({ cfg }: { cfg: Cfg }) {
           <button className="btn pri" type="submit">Agregar</button>
         </div>
       </form>
-      <p className="muted small">Cuenta: «Sin invitar» = solo existe aquí · «Invitado» = se le envió la invitación y aún no entra · «Activo» = ya entró. Para quitarle el acceso a alguien, desmarca «Activo».</p>
+      <p className="muted small">Cuenta: «Sin invitar» = solo existe aquí · «Invitado» = se le envió la invitación y aún no entra · «Activo» = ya entró. Para quitarle el acceso a alguien, desmarca «Activo». «Restablecer contraseña»: escribes una contraseña temporal y se la pasas a la persona por WhatsApp o en persona (no se envía ningún correo); al entrar, el sistema le pide crear la suya.</p>
     </div>
   )
 }
