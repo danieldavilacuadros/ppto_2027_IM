@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useCatalogo } from '../lib/catalogo'
 import { money, pct, entero } from '../components/Hoja'
-import { calcularBase, agrupar, NEGOCIOS, type Filtro, type HojaBD, type Nodo, type Serie } from '../resumen/motor'
+import { calcularBase, agrupar, NEGOCIOS, type Filtro, type Nodo, type Serie } from '../resumen/motor'
+import { cargarDatosResumen, type DatosResumen } from '../resumen/cargar'
 
 const ANIO = 2027
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic']
@@ -41,28 +42,13 @@ export default function Resumen() {
   const [mes, setMes] = useState(12) // 12 = año
   /** ruta de detalle: ids de los nodos abiertos (vacía = primer nivel) */
   const [ruta, setRuta] = useState<string[]>([])
-  const [base, setBase] = useState<{ hojas: HojaBD[]; hist: Map<string, { cuenta: string; monto: number }[]>; meses: number } | null>(null)
+  const [base, setBase] = useState<DatosResumen | null>(null)
   const [error, setError] = useState('')
   const [filtro, setFiltro] = useState<Filtro>({ sedes: [], marcas: [], negocios: [] })
 
   useEffect(() => {
     let vivo = true
-    ;(async () => {
-      const [{ data: hs, error: e1 }, { data: aj }] = await Promise.all([
-        sb().from('hojas').select('formato, hoja, sede, alcance, datos').eq('anio', ANIO).range(0, 4999),
-        sb().from('ajustes').select('valor').eq('clave', 'historico_2026').maybeSingle(),
-      ])
-      if (e1) { if (vivo) setError(e1.message); return }
-      // cuentas de gastos de sede del histórico 2026 (para precargar los consolidados que aún no se guardan)
-      const hist = new Map<string, { cuenta: string; monto: number }[]>()
-      for (let i = 0; ; i += 1000) {
-        const { data: hp } = await sb().from('historico').select('sede, cuenta, monto').match({ formato: 'FU-001', anio: 2026 }).like('cuenta', 'SEDE:%').range(i, i + 999)
-        if (!hp?.length) break
-        hp.forEach((r) => { const k = r.sede as string; if (!hist.has(k)) hist.set(k, []); hist.get(k)!.push({ cuenta: r.cuenta as string, monto: Number(r.monto) }) })
-        if (hp.length < 1000) break
-      }
-      if (vivo) setBase({ hojas: (hs ?? []) as HojaBD[], hist, meses: ((aj?.valor ?? {}) as { meses?: number }).meses || 8 })
-    })()
+    cargarDatosResumen().then((d) => { if (vivo) setBase(d) }, (e: Error) => { if (vivo) setError(e.message) })
     return () => { vivo = false }
   }, [])
 

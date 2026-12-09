@@ -1,0 +1,308 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { sb } from '../lib/supabase'
+import { useSesion } from '../lib/sesion'
+import { useCatalogo } from '../lib/catalogo'
+import { calcularBase, type Pieza } from '../resumen/motor'
+import { cargarDatosResumen, type DatosResumen } from '../resumen/cargar'
+import './presupuesto.css'
+
+// ───────────────────────── Vista por sede (datos en vivo del motor del Resumen, IF&E independiente) ─────────────────────────
+type Neg = 'unid' | 'posv' | 'fin' | 'semi' | 'lub'
+type Met = 'vol' | 'fact' | 'mb' | 'mc'
+type Valores = [number | null, number, number, number] // volumen, facturación, MB, RON (año)
+const NEG: Record<Neg, string> = { unid: 'Unidades', posv: 'Posventa', fin: 'Financiamiento', semi: 'Seminuevos', lub: 'Lubricantes' }
+const COL: Record<Neg, string> = { unid: '#DDA640', posv: '#2F55B4', fin: '#1F5E3A', semi: '#8C8574', lub: '#7A4E00' }
+const VOL: Record<Neg, string | null> = { unid: 'Unidades', posv: 'Pasos', fin: null, semi: 'Unidades', lub: 'Barriles' }
+const MET: Record<Met, string> = { vol: 'Volumen', fact: 'Facturación', mb: 'MB', mc: 'RON' }
+const DE_SEDE: Neg[] = ['unid', 'posv', 'fin']
+const ORDEN = ['AREQUIPA', 'CUSCO', 'ICA', 'JULIACA', 'TRUJILLO', 'PIURA']
+const INI: Record<string, string> = { AREQUIPA: 'AQ', CUSCO: 'CU', ICA: 'IC', JULIACA: 'JU', TRUJILLO: 'TR', PIURA: 'PI', Seminuevos: 'SN', Lubricantes: 'LU' }
+const NEG_PIEZA: Partial<Record<Pieza['negocio'], Neg>> = { unidades: 'unid', posv: 'posv', ife: 'fin', semi: 'semi', lub: 'lub' }
+
+const nombre = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
+const fmt = (v: number | null) => v == null ? '–' : (v < 0 ? '(' : '') + Math.abs(Math.round(v)).toLocaleString('en-US') + (v < 0 ? ')' : '')
+const mill = (v: number) => (v < 0 ? '-' : '') + 'US$ ' + (Math.abs(v) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M'
+const pct = (a: number, b: number) => b ? (a / b * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '–'
+const leer = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(v) ? v as string[] : [] } catch { return [] } }
+const guardarLS = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
+
+/** Suma las piezas del motor por tarjeta (sede o negocio sin sede) y negocio. */
+function armarDatos(piezas: Pieza[]) {
+  const D: Record<string, Partial<Record<Neg, Valores>>> = {}
+  for (const p of piezas) {
+    const n = NEG_PIEZA[p.negocio]; if (!n) continue
+    const t = n === 'semi' ? 'Seminuevos' : n === 'lub' ? 'Lubricantes' : p.sede; if (!t) continue
+    const v = (D[t] ??= {})[n] ??= [n === 'fin' ? null : 0, 0, 0, 0]
+    if (v[0] != null) v[0] += Number(p.vol?.[12]) || 0
+    v[1] += Number(p.fact?.[12]) || 0; v[2] += Number(p.mb?.[12]) || 0; v[3] += Number(p.mc?.[12]) || 0
+  }
+  const sedes = Object.keys(D).filter((s) => s !== 'Seminuevos' && s !== 'Lubricantes')
+    .sort((a, b) => (ORDEN.indexOf(a) + 1 || 99) - (ORDEN.indexOf(b) + 1 || 99) || a.localeCompare(b))
+  return { D, sedes }
+}
+
+function Multi<K extends string>({ id, titulo, todos, items, sel, onCambio, abierto, setAbierto }: {
+  id: string; titulo: string; todos: string; items: [K, string][]; sel: K[]; onCambio: (v: K[]) => void; abierto: string; setAbierto: (v: string) => void
+}) {
+  const ks = items.map(([k]) => k), on = (k: K) => !sel.length || sel.includes(k)
+  const txt = !sel.length ? todos : sel.length <= 2 ? sel.map((k) => items.find(([x]) => x === k)?.[1] ?? '').filter(Boolean).join(', ') || 'Ninguno' : `${sel.length} elegidos`
+  const cambiar = (k: K, marcado: boolean) => {
+    let s = !sel.length ? [...ks] : [...sel]
+    s = marcado ? [...new Set([...s, k])] : s.filter((x) => x !== k)
+    onCambio(s.length === ks.length ? [] : s.length ? ks.filter((x) => s.includes(x)) : ['__ninguno' as K])
+  }
+  return (
+    <div className="pp-campo">
+      <span id={`l-${id}`}>{titulo}</span>
+      <div className={'pp-multi' + (sel.length ? ' activo' : '')} onClick={(e) => e.stopPropagation()}>
+        <button type="button" aria-haspopup="true" aria-expanded={abierto === id} aria-labelledby={`l-${id}`}
+          onClick={() => setAbierto(abierto === id ? '' : id)}>{txt}</button>
+        {abierto === id && (
+          <div className="pp-panel">
+            <label className="todos"><input type="checkbox" checked={!sel.length} onChange={() => onCambio([])} /> {todos}</label>
+            {items.map(([k, t]) => <label key={k}><input type="checkbox" checked={on(k)} onChange={(e) => cambiar(k, e.target.checked)} /> {t}</label>)}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null; error: string }) {
+  const [fNeg, setFNeg] = useState<Neg[]>(() => leer('ppto-sis-fneg') as Neg[])
+  const [fSede, setFSede] = useState<string[]>(() => leer('ppto-sis-fsede'))
+  const [fMet, setFMet] = useState<Met[]>(() => leer('ppto-sis-fmet') as Met[])
+  const [abierto, setAbierto] = useState('')
+  useEffect(() => { guardarLS('ppto-sis-fneg', fNeg); guardarLS('ppto-sis-fsede', fSede); guardarLS('ppto-sis-fmet', fMet) }, [fNeg, fSede, fMet])
+  useEffect(() => {
+    const cerrar = () => setAbierto(''), esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto('') }
+    document.addEventListener('click', cerrar); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('click', cerrar); document.removeEventListener('keydown', esc) }
+  }, [])
+
+  const filtros = datos && (
+    <section className="pp-filtros" aria-label="Filtros">
+      <Multi id="neg" titulo="Negocio" todos="Todos los negocios" items={Object.entries(NEG) as [Neg, string][]} sel={fNeg} onCambio={setFNeg} abierto={abierto} setAbierto={setAbierto} />
+      <Multi id="sede" titulo="Sede" todos="Todas las sedes" items={[...datos.sedes.map((s) => [s, nombre(s)] as [string, string]), ['sin', 'Sin sede (Seminuevos y Lubricantes)']]}
+        sel={fSede} onCambio={setFSede} abierto={abierto} setAbierto={setAbierto} />
+      <Multi id="met" titulo="Mostrar" todos="Todos los valores" items={Object.entries(MET) as [Met, string][]} sel={fMet} onCambio={setFMet} abierto={abierto} setAbierto={setAbierto} />
+    </section>
+  )
+  if (error) return <p className="pp-vacio malo">No se pudo cargar el presupuesto: {error}</p>
+  if (!datos) return <p className="pp-vacio">Calculando el presupuesto de toda la empresa…</p>
+
+  const { D, sedes } = datos
+  const okNeg = (n: Neg) => !fNeg.length || fNeg.includes(n), okSede = (s: string) => !fSede.length || fSede.includes(s)
+  const mets = (Object.keys(MET) as Met[]).filter((m) => !fMet.length || fMet.includes(m))
+  const armar = (s: string) => {
+    const negs = (Object.keys(NEG) as Neg[]).filter((n) => okNeg(n) && D[s]?.[n])
+    const pend = sedes.includes(s) ? DE_SEDE.filter((n) => okNeg(n) && !D[s]?.[n]) : []
+    const t = [1, 2, 3].map((i) => negs.reduce((a, n) => a + (D[s][n]![i] as number), 0))
+    return { s, negs, pend, fact: t[0], mb: t[1], mc: t[2] }
+  }
+  const cards = sedes.filter(okSede).map(armar).filter((c) => c.negs.length || c.pend.length)
+  const solos = okSede('sin') ? ['Seminuevos', 'Lubricantes'].filter((s) => D[s]).map(armar).filter((c) => c.negs.length) : []
+  const todas = [...cards, ...solos]
+  const T = todas.reduce((a, c) => ({ fact: a.fact + c.fact, mb: a.mb + c.mb, mc: a.mc + c.mc }), { fact: 0, mb: 0, mc: 0 })
+  const uni = cards.reduce((a, c) => a + (c.negs.includes('unid') ? (D[c.s].unid![0] ?? 0) : 0), 0)
+  const maxF = Math.max(...todas.map((c) => c.fact), 1)
+  const negsG = (Object.keys(NEG) as Neg[]).filter((n) => todas.some((c) => c.negs.includes(n)))
+  const G: Partial<Record<Neg, Valores>> = Object.fromEntries(negsG.map((n) => [n, [0, 1, 2, 3].map((i) =>
+    i === 0 && n === 'fin' ? null : todas.reduce((a, c) => a + (c.negs.includes(n) ? Number(D[c.s][n]![i]) || 0 : 0), 0)) as Valores]))
+
+  const tarjeta = (c: { s: string; negs: Neg[]; pend: Neg[]; fact: number }, vals: Partial<Record<Neg, Valores>>, pos: string, cls: string, maxi: number, titulo: string) => (
+    <article key={c.s} className={'pp-sede ' + cls}>
+      <div className="pp-cab"><span className="pp-pos">{pos}</span><h2>{titulo}</h2></div>
+      <div className="pp-tot">{mill(c.fact)}<small>{pct(c.fact, T.fact)} del total</small></div>
+      <div className="pp-barra" role="img" aria-label={`Participación en la facturación: ${pct(c.fact, T.fact)}`}><div style={{ width: `${(c.fact / maxi * 100).toFixed(1)}%` }} /></div>
+      {(Object.keys(NEG) as Neg[]).filter((n) => c.negs.includes(n) || c.pend.includes(n)).map((n) => {
+        const v = vals[n]
+        return (
+          <div key={n} className="pp-neg" style={{ ['--c' as string]: COL[n] }}>
+            <b>{NEG[n]}</b>
+            {mets.filter((m) => m !== 'vol' || VOL[n]).map((m) => {
+              const i = (Object.keys(MET) as Met[]).indexOf(m), lab = m === 'vol' ? '# ' + VOL[n] : MET[m], conPct = m === 'mb' || m === 'mc'
+              if (!v) return <div key={m} className="pp-kv"><i>{lab}</i><span className="pv">Pendiente</span>{conPct ? <em className="pp-pct pp-pp">%</em> : <em />}</div>
+              const x = v[i]; const neg = x != null && x < 0
+              return <div key={m} className="pp-kv"><i>{lab}</i><span className={neg ? 'n' : ''}>{fmt(x)}</span>{conPct ? <em className={'pp-pct' + (neg ? ' n' : '')}>{pct(x ?? 0, v[1])}</em> : <em />}</div>
+            })}
+          </div>
+        )
+      })}
+    </article>
+  )
+  const cols = `repeat(${cards.length + (solos.length ? 1 : 0)},minmax(0,1fr))${todas.length > 1 ? ' minmax(0,1.6fr)' : ''}`
+
+  return (
+    <>
+      {filtros}
+      <section className="pp-total" aria-label="Total Presupuesto Incamotors">
+        <h2><span className="pp-pos">IM</span>Total Presupuesto Incamotors <span className="pp-moneda mini">US$ sin IGV</span></h2>
+        <div className="pp-kpis">
+          <div className="pp-kpi oro"><span>Facturación</span><b>{mill(T.fact)}</b><i>{todas.length} etiqueta{todas.length === 1 ? '' : 's'} visibles</i></div>
+          <div className="pp-kpi"><span>MB</span><b>{mill(T.mb)}</b><i><strong>{pct(T.mb, T.fact)}</strong> de la facturación</i></div>
+          <div className="pp-kpi"><span>RON</span><b>{mill(T.mc)}</b><i><strong>{pct(T.mc, T.fact)}</strong> de la facturación</i></div>
+          {okNeg('unid') && uni > 0 && <div className="pp-kpi"><span>Vehículos nuevos</span><b>{fmt(uni)}</b><i>unidades en el año</i></div>}
+        </div>
+      </section>
+      {todas.length ? (
+        <div className="pp-tablero" style={{ ['--cols' as string]: cols }}>
+          {cards.map((c) => tarjeta(c, D[c.s], INI[c.s] ?? c.s.slice(0, 2), '', maxF, nombre(c.s)))}
+          {solos.length > 0 && <div className="pp-pila">{solos.map((c) => tarjeta(c, D[c.s], INI[c.s], 'solo', maxF, c.s))}</div>}
+          {todas.length > 1 && tarjeta({ s: 'Global', negs: negsG, pend: [], fact: T.fact }, G, 'G', 'global', T.fact, 'Global')}
+        </div>
+      ) : <p className="pp-vacio">No hay datos para esta combinación: Seminuevos y Lubricantes no tienen sede. Cambia el negocio o la sede.</p>}
+      <p className="pp-aviso"><b>Versión 1 del presupuesto</b> · Montos aproximados, aún pendientes de afinar gastos y costos.</p>
+      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. % de MB y RON sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo. MB = margen final (MB3). RON = margen de contribución. Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
+    </>
+  )
+}
+
+// ───────────────────────── Metodología: diagrama de factores (se guarda en ajustes.metodologia) ─────────────────────────
+type Tipo = 'e' | 'p' | 'l'
+interface Factor { k: Tipo; t: string; d: string }
+interface Nivel { titulo: string; factores: Factor[] }
+const limpiar = (ns: unknown): Nivel[] => (Array.isArray(ns) ? ns : []).slice(0, 12).map((n: { titulo?: unknown; factores?: unknown }) => ({
+  titulo: String(n?.titulo || 'Nivel').slice(0, 80),
+  factores: (Array.isArray(n?.factores) ? n.factores : []).slice(0, 40).map((f: { k?: unknown; t?: unknown; d?: unknown }) => ({
+    k: (['e', 'p', 'l'].includes(f?.k as string) ? f.k : 'e') as Tipo, t: String(f?.t || '').slice(0, 80), d: String(f?.d || '').slice(0, 120) })),
+}))
+/** Diagrama base (versión que Daniel dejó en la página HTML el 02/12/2026); se usa mientras no haya uno guardado en ajustes. */
+const MET_BASE = [{"titulo": "Mercado global", "factores": [{"k": "e", "t": "Valores", "d": "Precio Oro, Cobre, Petróleo"}, {"k": "e", "t": "Estabilidad global", "d": "Guerras, Medio Oriente."}, {"k": "e", "t": "Tasas de interés", "d": "EE. UU., Japón, China"}, {"k": "e", "t": "Fletes, Logística y Aranceles", "d": "Costo y plazo del stock"}]}, {"titulo": "Mercado Perú", "factores": [{"k": "e", "t": "Fenómeno del Niño", "d": "Súper Niño"}, {"k": "e", "t": "Tipo de cambio", "d": "Sol vs Dólar"}, {"k": "e", "t": "PBI", "d": "INEI y Actividades Economicas"}, {"k": "e", "t": "Estabilidad política", "d": "Primer año completo del nuevo gobierno"}, {"k": "e", "t": "Tasas BCRP y crédito", "d": "Bancos y cajas · crédito vehicular"}, {"k": "e", "t": "Inversión minera", "d": "Proyectos del sur"}, {"k": "e", "t": "Conflictos sociales y bloqueos", "d": "Carreteras del sur"}, {"k": "e", "t": "Puerto de Chancay", "d": "Importación desde Asia"}, {"k": "e", "t": "Empleo formal y remesas", "d": "Capacidad de pago"}]}, {"titulo": "Parque Automotriz", "factores": [{"k": "e", "t": "Decisiones de marca", "d": "Portafolio · Precio · Stock"}, {"k": "e", "t": "Marcas chinas nuevas, Eléctricos e híbridos", "d": ""}, {"k": "e", "t": "Políticas del Sector", "d": "Antigüedad, Ambiente"}]}, {"titulo": "Unidades", "factores": [{"k": "p", "t": "Performance de marca - MARKET SHARE", "d": ""}, {"k": "p", "t": "Marketing", "d": "Presencia de marcas y desarrollo"}, {"k": "p", "t": "TROPICALIZACIÓN", "d": ""}, {"k": "p", "t": "Venta digital y nuevos canales", "d": ""}, {"k": "p", "t": "Punto de Equilibrio y Gastos Fijos", "d": ""}, {"k": "p", "t": "Vendedores 360", "d": "Los mejores Vendedores"}, {"k": "p", "t": "Stocks", "d": "Buen Stock."}]}, {"titulo": "Financiamiento y Equipamiento", "factores": [{"k": "e", "t": "Tasas y Endudamiento", "d": ""}, {"k": "p", "t": "Oferta Propuesta", "d": "Convenios Realizados"}, {"k": "p", "t": "Productos Propios", "d": "Mejores que la Competencia"}]}, {"titulo": "Posventa", "factores": [{"k": "e", "t": "Competencia en posventa", "d": "Multimarca · repuestos alternativos"}, {"k": "p", "t": "Indice de Absorción", "d": ""}]}, {"titulo": "Seminuevos", "factores": [{"k": "e", "t": "Usados y valor de reventa", "d": ""}, {"k": "p", "t": "Propuesta de Valor y Garantia", "d": ""}]}, {"titulo": "Nuevo nivel.", "factores": []}]
+const FLECHA = <svg viewBox="0 0 34 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M32 10H3M10 3l-7 7 7 7" /></svg>
+const BAJA = <div className="pp-baja" aria-hidden="true"><svg viewBox="0 0 20 30" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 2v25M3 20l7 7 7-7" /></svg></div>
+
+function Metodologia() {
+  const { esAdmin } = useSesion()
+  const [diag, setDiag] = useState<Nivel[] | null>(null)
+  const [estado, setEstado] = useState<{ t: string; mal?: boolean }>({ t: '' })
+  const [editando, setEditando] = useState(false)
+  const [obj, setObj] = useState<{ n: number; f?: number } | null>(null)
+  const [form, setForm] = useState({ t: '', d: '', k: 'e' as Tipo, n: 0 })
+  const [armado, setArmado] = useState(false)
+  const dlg = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    sb().from('ajustes').select('valor').eq('clave', 'metodologia').maybeSingle().then(({ data, error }) => {
+      if (error) setEstado({ t: 'No se pudo leer el diagrama: ' + error.message, mal: true })
+      const guardado = (data?.valor as { niveles?: unknown } | null)?.niveles
+      setDiag(limpiar(Array.isArray(guardado) && guardado.length ? guardado : MET_BASE))
+    })
+  }, [])
+  useEffect(() => { if (obj) dlg.current?.showModal(); else dlg.current?.close() }, [obj])
+
+  const guardar = async (nuevo: Nivel[]) => {
+    setDiag(nuevo); setEstado({ t: 'Guardando…' })
+    const { error } = await sb().from('ajustes').upsert({ clave: 'metodologia', valor: { niveles: nuevo, version: 1 } })
+    setEstado(error ? { t: 'No se pudo guardar: ' + error.message, mal: true } : { t: 'Guardado' })
+  }
+  const abrir = (n: number, f?: number) => {
+    if (!editando || !diag) return
+    const nuevo = f === -1, ft = f !== undefined && !nuevo ? diag[n].factores[f] : { t: '', d: '', k: (n === diag.length - 1 ? 'p' : 'e') as Tipo }
+    setForm({ t: f !== undefined ? ft.t : diag[n].titulo, d: ft.d, k: ft.k, n }); setArmado(false); setObj({ n, f })
+  }
+  const aplicar = (borrar: boolean) => {
+    if (!obj || !diag) return
+    const D: Nivel[] = JSON.parse(JSON.stringify(diag)), { n, f } = obj, t = form.t.trim().slice(0, 80)
+    if (f === undefined) { if (borrar) { if (D.length > 1) D.splice(n, 1) } else if (t) D[n].titulo = t; else return }
+    else {
+      const fs = D[n].factores
+      if (borrar) { if (f >= 0) fs.splice(f, 1) }
+      else if (t) {
+        const nf = { t, d: form.d.trim().slice(0, 120), k: form.k }
+        if (f >= 0 && form.n === n) fs[f] = nf; else { if (f >= 0) fs.splice(f, 1); (D[form.n] ?? D[n]).factores.push(nf) }
+      } else return
+    }
+    setObj(null); void guardar(D)
+  }
+  const tecla = (fn: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } }
+  const rb = editando ? { role: 'button', tabIndex: 0 } : {}
+
+  if (!diag) return <p className="pp-vacio">Cargando la metodología…</p>
+  const esF = obj?.f !== undefined, nuevoF = obj?.f === -1
+  return (
+    <div className={editando ? 'editando' : ''}>
+      <div className="pp-met-intro">
+        <div><h2>Cómo se arma el presupuesto</h2><p>Los factores que mueven la venta, del mercado global hasta cada sede.</p></div>
+        <div className="pp-met-acc">
+          <div className="pp-leyenda" aria-label="Leyenda"><span><i className="e" />e · Externo, no depende de nosotros</span><span><i className="p" />p · Propio, depende de nosotros</span><span><i className="l" />Local de cada sede</span></div>
+          <span className={'pp-met-estado' + (estado.mal ? ' mal' : '')} role="status" aria-live="polite">{estado.t}</span>
+          {esAdmin && <button type="button" className="pp-btn-ed" aria-pressed={editando} onClick={() => setEditando(!editando)}>{editando ? 'Terminar edición' : 'Editar diagrama'}</button>}
+        </div>
+      </div>
+      {editando && <p className="pp-met-ayuda">Toca un nivel o un factor para cambiarlo, o usa «＋» para agregar. Cada cambio se guarda solo y lo ve todo el que entra a esta pestaña.</p>}
+      {!diag.length && <p className="pp-vacio">Aún no hay diagrama guardado.{esAdmin ? ' Usa «Editar diagrama» para armarlo.' : ''}</p>}
+      <div className="pp-cascada">
+        {diag.map((v, i) => {
+          const fin = i === diag.length - 1
+          return [
+            <div key={'n' + i} className={'pp-nodo' + (fin ? ' fin' : '')} {...rb} onClick={() => abrir(i)} onKeyDown={tecla(() => abrir(i))}>
+              <span className="eti">Nivel {i + 1}</span><h3>{v.titulo}</h3></div>,
+            <div key={'e' + i} className="pp-entra" aria-hidden="true">{FLECHA}</div>,
+            <ul key={'f' + i} className="pp-factores" aria-label={`Factores que mueven: ${v.titulo}`}>
+              {v.factores.map((f, j) => (
+                <li key={j} className={f.k} {...rb} onClick={() => abrir(i, j)} onKeyDown={tecla(() => abrir(i, j))}><b>{f.t}</b>{f.d && <small>{f.d}</small>}</li>
+              ))}
+              {editando && <li className="nuevo" role="button" tabIndex={0} onClick={() => abrir(i, -1)} onKeyDown={tecla(() => abrir(i, -1))}><b>＋ Agregar factor</b></li>}
+            </ul>,
+            fin ? null : <div key={'b' + i}>{BAJA}</div>,
+          ]
+        })}
+        {editando && <button type="button" className="pp-agrega-nivel" onClick={() => { const D = [...diag, { titulo: 'Nuevo nivel', factores: [] }]; void guardar(D); setForm({ t: 'Nuevo nivel', d: '', k: 'e', n: D.length - 1 }); setArmado(false); setObj({ n: D.length - 1 }) }}>＋ Agregar nivel</button>}
+      </div>
+      <dialog ref={dlg} className="pp-dlg" aria-labelledby="pp-dlg-tit" onClose={() => setObj(null)}>
+        <form onSubmit={(e) => { e.preventDefault(); aplicar(false) }}>
+          <h3 id="pp-dlg-tit">{esF ? (nuevoF ? 'Agregar factor' : 'Cambiar factor') : `Cambiar nivel ${(obj?.n ?? 0) + 1}`}</h3>
+          <label>Nombre<input required maxLength={80} autoComplete="off" value={form.t} onChange={(e) => setForm({ ...form, t: e.target.value })} /></label>
+          {esF && <>
+            <label>Detalle (opcional)<input maxLength={120} autoComplete="off" value={form.d} onChange={(e) => setForm({ ...form, d: e.target.value })} /></label>
+            <label>Tipo<select value={form.k} onChange={(e) => setForm({ ...form, k: e.target.value as Tipo })}>
+              <option value="e">e · Externo, no depende de nosotros</option><option value="p">p · Propio, depende de nosotros</option><option value="l">Local de cada sede</option></select></label>
+            <label>Nivel<select value={form.n} onChange={(e) => setForm({ ...form, n: Number(e.target.value) })}>
+              {diag.map((v, i) => <option key={i} value={i}>Nivel {i + 1} · {v.titulo}</option>)}</select></label>
+          </>}
+          <div className="pp-acciones">
+            {!(esF && nuevoF) && !(!esF && diag.length < 2) && (
+              <button type="button" className={'peligro' + (armado ? ' armado' : '')} onClick={() => armado ? aplicar(true) : setArmado(true)}>
+                {armado ? (esF ? '¿Seguro? Eliminar' : '¿Seguro? Se borra con sus factores') : (esF ? 'Eliminar factor' : 'Eliminar nivel')}</button>
+            )}
+            <span />
+            <button type="button" onClick={() => setObj(null)}>Cancelar</button>
+            <button type="submit" className="primario">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  )
+}
+
+// ───────────────────────── Página ─────────────────────────
+type Pest = 'metodologia' | 'ppto'
+export default function Presupuesto() {
+  const { cat } = useCatalogo()
+  const [pest, setPest] = useState<Pest>(() => { try { return localStorage.getItem('ppto-sis-pest') === 'metodologia' ? 'metodologia' : 'ppto' } catch { return 'ppto' } })
+  const [base, setBase] = useState<DatosResumen | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { try { localStorage.setItem('ppto-sis-pest', pest) } catch { /* sin almacenamiento */ } }, [pest])
+  useEffect(() => {
+    let vivo = true
+    cargarDatosResumen().then((d) => { if (vivo) setBase(d) }, (e: Error) => { if (vivo) setError(e.message) })
+    return () => { vivo = false }
+  }, [])
+  const datos = useMemo(() => base && cat ? armarDatos(calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, false).piezas) : null, [base, cat])
+
+  return (
+    <div className="pp">
+      <header className="pp-hero">
+        <div className="pp-top">
+          <h1>Presupuesto 2027 por sede</h1><span className="pp-moneda">US$ sin IGV</span><small>Año completo · cifras en vivo del sistema</small>
+          <nav className="pp-tabs" aria-label="Vistas">
+            <button type="button" aria-current={pest === 'metodologia' ? 'page' : undefined} onClick={() => setPest('metodologia')}>Metodología</button>
+            <button type="button" aria-current={pest === 'ppto' ? 'page' : undefined} onClick={() => setPest('ppto')}>PPTO 2027</button>
+          </nav>
+        </div>
+      </header>
+      {pest === 'metodologia' ? <Metodologia /> : <PorSede datos={datos} error={error} />}
+    </div>
+  )
+}
