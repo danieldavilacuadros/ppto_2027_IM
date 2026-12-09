@@ -77,13 +77,23 @@ export default function Formatos() {
   const podriaEditar = hayHoja && !calculada && perm.podriaEditar(fmt.linea, sedeClave, alcance)
 
   // ── check IF&E
+  // administración cambia el modo para todo el sistema; los demás solo cambian su vista (se recuerda en su navegador)
+  const [ifeGlobal, setIfeGlobal] = useState(true)
   useEffect(() => {
     sb().from('ajustes').select('valor').eq('clave', 'ife_modo').maybeSingle()
-      .then(({ data }) => setIfe((data?.valor ?? 'integrado') !== 'independiente'))
-  }, [])
+      .then(({ data }) => {
+        const g = (data?.valor ?? 'integrado') !== 'independiente'
+        setIfeGlobal(g)
+        const propio = perm.esAdmin ? '' : leerLS('ppto-ife-vista')
+        setIfe(propio ? propio === 'integrado' : g)
+      })
+  }, [perm.esAdmin])
   async function cambiarIfe(v: boolean) {
     setIfe(v)
-    await sb().from('ajustes').update({ valor: v ? 'integrado' : 'independiente' }).eq('clave', 'ife_modo')
+    if (perm.esAdmin && !perm.previa) {
+      setIfeGlobal(v)
+      await sb().from('ajustes').update({ valor: v ? 'integrado' : 'independiente' }).eq('clave', 'ife_modo')
+    } else recordar('ppto-ife-vista', v ? 'integrado' : 'independiente')
   }
 
   // ── carga de la hoja y de lo que llega de otros formatos
@@ -428,9 +438,10 @@ export default function Formatos() {
         )}
         {(fmt.id === 'FU-001' || fmt.id === 'FU-001-A') && <div className="ctx"><span>Check IF&amp;E</span>
           <div className="seg dos">
-            <input type="radio" id="ife-i" name="ife" checked={ife} disabled={!perm.esAdmin || perm.previa} onChange={() => void cambiarIfe(true)} /><label htmlFor="ife-i">Integrado</label>
-            <input type="radio" id="ife-n" name="ife" checked={!ife} disabled={!perm.esAdmin || perm.previa} onChange={() => void cambiarIfe(false)} /><label htmlFor="ife-n">Independiente</label>
+            <input type="radio" id="ife-i" name="ife" checked={ife} onChange={() => void cambiarIfe(true)} /><label htmlFor="ife-i">Integrado</label>
+            <input type="radio" id="ife-n" name="ife" checked={!ife} onChange={() => void cambiarIfe(false)} /><label htmlFor="ife-n">Independiente</label>
           </div>
+          {(!perm.esAdmin || perm.previa) && <small className="muted">{ife === ifeGlobal ? 'Solo cambia tu vista' : `Solo tu vista · el presupuesto oficial va en ${ifeGlobal ? 'Integrado' : 'Independiente'}`}</small>}
         </div>}
       </div>
 
