@@ -66,7 +66,10 @@ export interface Pieza {
 }
 export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean; est: Estructura
   /** columnas de FU-001 de cada sede × marca (12 meses, año, histórico), para Ratios */
-  u001: { sede: string; marca: string; cols: Col[] }[] }
+  u001: { sede: string; marca: string; cols: Col[] }[]
+  /** columnas por hoja de los demás negocios, para Ratios (ex: valores anuales extra, como la carga de IF&E de la sede) */
+  rat: Record<'ife' | 'posv' | 'semi' | 'lub', HojaRat[]> }
+export interface HojaRat { sede: string | null; marca: string | null; sub?: string; cols: Col[]; ex?: Record<string, number> }
 export interface Filtro { sedes: string[]; marcas: string[]; negocios: string[] }
 
 /** Calcula todas las piezas con los motores de los formatos (lo pesado; se hace una vez por modo de IF&E). */
@@ -186,6 +189,7 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   const lineaDe = (k: string) => lineaSh.get(k) ?? Z()
   if (!lineaG) avisos.push('IF&E: los gastos de línea aún no están guardados.')
   const piezas: Pieza[] = []
+  const rat: Base['rat'] = { ife: [], posv: [], semi: [], lub: [] }
   for (const x of porSede) {
     const r = x.res
     // gastos de IF&E de la sede + su parte de los gastos de línea: en integrado van a Unidades, en independiente a IF&E
@@ -208,6 +212,7 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
       const u: Pieza = { sede: x.sede, marca: m.marca, negocio: 'unidades', vol: de(m.u, 'u'), fact: de(m.u, 'venta'), mb: de(m.u, 'mb3'), mc: de(m.u, 'mc'), gs }
       if (ife) { u.fact = sum(u.fact, m.a ? de(m.a, ingA) : Z()); u.mc = sum(u.mc, carga) }
       piezas.push(u)
+      if (m.a) rat.ife.push({ sede: x.sede, marca: m.marca, cols: m.a, ex: { _carga: carga[12] } })
       if (!ife) piezas.push({ sede: x.sede, marca: m.marca, negocio: 'ife', vol: m.a ? de(m.a, ops) : Z(), fact: m.a ? de(m.a, ingA) : Z(),
         mb: m.a ? de(m.a, 'mb') : Z(), mc: sum(m.a ? de(m.a, 'mb') : Z(), carga) })
     }
@@ -223,6 +228,7 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
     const facts = subsPv.filter((y) => y.sede === x.sede && y.alcance === x.alcance).map((y) => (y.datos?.M?.fact ?? []) as number[])
     dpv.M = { ...dpv.M, mktB: mktPosvSub(gas, (dpv.M.fact ?? []) as number[], facts) }
     const c = compute002(dpv) as unknown as Col[]
+    rat.posv.push({ sede: x.sede, marca: x.alcance === '*' ? null : x.alcance, sub: x.hoja, cols: c })
     piezas.push({ sede: x.sede, marca: x.alcance === '*' ? null : x.alcance, sub: x.hoja, negocio: 'posv',
       vol: de(c, 'pasos'), fact: de(c, 'fact'), mb: de(c, 'mb3'), mc: de(c, 'mc'), gs: de(c, 'ind') })
   }
@@ -231,13 +237,15 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   const lubG = por('FU-006-L', 'total')[0]?.datos
   if (!lubG) avisos.push('Lubricantes: aún no se guarda la hoja; se muestran los valores del Excel de referencia.')
   const lubC = computeL(completar(copia(XLUB as Datos), lubG)) as unknown as Col[]
+  rat.lub.push({ sede: null, marca: null, cols: lubC })
+  for (const [sd, c] of semi) rat.semi.push({ sede: sd, marca: null, cols: c })
   piezas.push({ sede: null, marca: null, negocio: 'lub', vol: de(lubC, 'barr'), fact: de(lubC, 'fact'), mb: de(lubC, 'mb3'), mc: de(lubC, 'mc'), gs: de(lubC, 'gest') })
   if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', vol: de(corpC, ops), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')) })
   if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area })
   const marcas = [...new Set(porSede.flatMap((x) => x.marcas.map((m) => m.marca)))].sort((a, b) => om(a) - om(b))
   const est = estructura(hojas.filter((x) => x.formato === 'FU-003') as { hoja: string; alcance: string; datos: Partial<Datos> | null }[])
   const u001 = porSede.flatMap((x) => x.marcas.map((m) => ({ sede: x.sede, marca: m.marca, cols: m.u })))
-  return { piezas, avisos, sedes, marcas, ife, est, u001 }
+  return { piezas, avisos, sedes, marcas, ife, est, u001, rat }
 }
 
 export const NEGOCIOS: Record<string, string> = { unidades: 'Unidades', ife: 'IF&E', posv: 'Posventa', semi: 'Seminuevos', lub: 'Lubricantes', corp: 'Canal Corporativo' }
