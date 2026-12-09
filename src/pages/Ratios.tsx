@@ -70,6 +70,15 @@ export default function Ratios() {
       })
       return b.u001.filter((x) => ve(x.sede, x.marca)).map((x) => ({ ...x, ex: { _gs: consol(x.sede) ? gsDe.get(`${x.sede}|${x.marca}`) ?? 0 : 0 } }))
     }
+    if (neg === 'ife' && b.piezas.some((p) => p.negocio === 'ife')) {
+      // gastos de IF&E de la sede y de línea: los mismos que usa el Resumen (MC − MB de cada marca), incluidas las marcas sin hoja de IF&E
+      const carga = new Map<string, number>()
+      b.piezas.filter((p) => p.negocio === 'ife').forEach((p) => carga.set(`${p.sede}|${p.marca}`, (Number(p.mc?.[12]) || 0) - (Number(p.mb?.[12]) || 0)))
+      const conHoja = new Set(b.rat.ife.map((x) => `${x.sede}|${x.marca}`))
+      const vacias = [...carga.keys()].filter((k) => !conHoja.has(k)).map((k) => ({ sede: k.split('|')[0], marca: k.split('|')[1], cols: Array.from({ length: 14 }, () => ({})) as Col[] }))
+      return [...b.rat.ife, ...vacias].filter((x) => ve(x.sede, x.marca))
+        .map((x) => ({ sede: x.sede ?? 'NACIONAL', marca: x.marca, cols: x.cols, ex: { _carga: consol(x.sede ?? '*') ? carga.get(`${x.sede}|${x.marca}`) ?? 0 : 0 } as Record<string, number> }))
+    }
     return b.rat[neg].filter((x) => ve(x.sede, x.marca) && (neg !== 'posv' || !sub || x.sub === sub))
       .map((x) => ({ sede: x.sede ?? 'NACIONAL', marca: x.marca, sub: x.sub, cols: x.cols,
         ex: (neg === 'ife' ? { _carga: consol(x.sede ?? '*') ? x.ex?._carga ?? 0 : 0 } : {}) as Record<string, number> }))
