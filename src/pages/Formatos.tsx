@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useCatalogo } from '../lib/catalogo'
 import { usePermisos } from '../lib/permisos'
-import Hoja, { entero, money } from '../components/Hoja'
+import Hoja, { entero, money, pct } from '../components/Hoja'
 import { VerComoSelector } from '../components/VerComo'
 import TablaPersonal, { type CostoPlan } from '../components/TablaPersonal'
 import { costoPlan, columnsA } from '../formatos/fu001a.js'
 import { computeS } from '../formatos/fu004s.js'
 import { compute002 } from '../formatos/fu002.js'
-import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type HojaFila, type Puesto } from '../formatos/registro'
+import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type Fila, type HojaFila, type Puesto } from '../formatos/registro'
 import { filas001DesdeHistorico, promedioMensual } from '../formatos/historico'
 import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
 import Agrupaciones from '../components/Agrupaciones'
@@ -61,6 +61,10 @@ export default function Formatos() {
       const marcasPor = (s: string) => perm.marcasDeSede(s, cat.marcas).filter((m) => perm.ver(L, s, m))
       return { sedes, marcasPor }
     }
+    if (hoja.alcance === 'mis') {
+      const marcasPor = (s: string) => perm.marcasDeSede(s, cat.marcas).filter((m) => perm.ver(L, s, m))
+      return { sedes: cat.sedes.filter((s) => marcasPor(s).length > 0), marcasPor: () => [] as string[] }
+    }
     if (hoja.alcance === 'area') return { sedes: areasVis.length ? ['*'] : [], marcasPor: () => [] as string[] }
     if (hoja.alcance === 'sede') return { sedes: cat.sedes.filter((s) => (!fmt.sedes || fmt.sedes.includes(s)) && (!hoja.sedes || hoja.sedes.includes(s)) && perm.ver(L, s, '*')), marcasPor: () => [] as string[] }
     return { sedes: perm.ver(L, '*', hoja.alcance) ? ['*'] : [], marcasPor: () => [] as string[] }
@@ -70,7 +74,7 @@ export default function Formatos() {
   const marcas = opciones && sedeOk ? opciones.marcasPor(sedeOk) : []
   const marcaOk = hoja.alcance === 'marca' ? (marcas.includes(marca) ? marca : marcas[0] ?? '') : ''
   const alcance = hoja.alcance === 'marca' ? marcaOk : hoja.alcance === 'sede' ? '*' : hoja.alcance === 'area' ? areaOk : hoja.alcance
-  const sedeClave = hoja.alcance === 'marca' || hoja.alcance === 'sede' ? sedeOk : '*'
+  const sedeClave = hoja.alcance === 'marca' || hoja.alcance === 'sede' || hoja.alcance === 'mis' ? sedeOk : '*'
   const hayHoja = !!sedeOk && (hoja.alcance !== 'marca' || !!marcaOk) && (hoja.alcance !== 'area' || !!areaOk)
   const calculada = !!fmt.calculada?.(hoja.id)
   // versión final: la hoja queda bloqueada hasta que administración la reabra
@@ -202,6 +206,30 @@ export default function Formatos() {
         if (!data) { (GS as [string][]).forEach(([id]) => { const v = Math.round(gas[id] || 0); d.M[id] = [...Array(12).fill(v), v] }); precarga = ' · gastos de la sede precargados con su promedio real 2026' }
       }
       nt = (lista.length ? `Comercial: suma de ${lista.length} hoja${lista.length === 1 ? '' : 's'} de marca guardada${lista.length === 1 ? '' : 's'}` : 'Comercial: aún no hay hojas de marca guardadas en esta sede') + notaIfe + precarga
+    } else if (fmt.id === 'FU-001' && hoja.id === 'mis' && cat) {
+      // Mis marcas: las hojas de marca de la sede que la persona ve, con sus enlaces de IF&E y marketing
+      const [{ data: u1 }, { data: a1 }, { data: b1 }] = await Promise.all([
+        sb().from('hojas').select('alcance, datos').match({ formato: 'FU-001', hoja: 'marca', sede: sedeOk, anio: ANIO }),
+        sb().from('hojas').select('alcance, datos').match({ formato: 'FU-001-A', hoja: 'marca', sede: sedeOk, anio: ANIO }),
+        sb().from('hojas').select('alcance, datos').match({ formato: 'FU-001-B', hoja: 'marca', sede: sedeOk, anio: ANIO }),
+      ])
+      const aM = new Map((a1 ?? []).map((x) => [x.alcance as string, x.datos as Partial<Datos>]))
+      const bM = new Map((b1 ?? []).map((x) => [x.alcance as string, completar(FORMATOS[2].ejemplo('marca'), x.datos as Partial<Datos>)]))
+      const lista = (u1 ?? []).filter((x) => perm.ver('unidades', sedeOk, x.alcance as string)).map((x) => {
+        const m = x.alcance as string
+        const du = completar(FORMATOS[0].ejemplo('marca'), x.datos as Partial<Datos>)
+        const ga = aM.get(m)
+        let da: Datos | null = null
+        if (ga) { da = completar(FORMATOS[1].ejemplo('marca'), ga); da = { ...da, P: { ...da.P, ticket: du.P.ticket }, M: { ...da.M, units: [...(du.M.units ?? []).slice(0, 12), da.M.units?.[12] ?? 0] } } }
+        return { marca: m, cols: FORMATOS[0].calcular('marca', { ...du, M: { ...du.M, ...enlacesHacia001(da, bM.get(m) ?? null, ife) } }, ife) }
+      }).sort((x, y) => cat.marcas.indexOf(x.marca) - cat.marcas.indexOf(y.marca))
+      d.X = lista
+      d.C = Array.from({ length: 14 }, (_, i) => {
+        const c: Col = {}
+        lista.forEach((m) => { for (const k in m.cols[i]) c[k] = (c[k] ?? 0) + (Number(m.cols[i][k]) || 0) })
+        return c
+      })
+      nt = lista.length ? `Suma de ${lista.length} hoja${lista.length === 1 ? '' : 's'} de marca: ${lista.map((m) => m.marca).join(', ')}` : 'Aún no hay hojas de marca guardadas'
     } else if (fmt.id === 'FU-001-A' && hoja.id === 'marca') {
       // unidades y ticket llegan de FU-001 de la misma sede y marca
       const { data: u } = await sb().from('hojas').select('datos').match({ formato: 'FU-001', hoja: 'marca', sede: sedeOk, alcance: marcaOk, anio: ANIO }).maybeSingle()
@@ -403,6 +431,7 @@ export default function Formatos() {
     if (vista === 'acumulado') c = fmt.acumular?.(hoja.id, c) ?? c
     return c
   }, [conEnlaces, fmt, hoja, ife, hist, vista])
+  const [vistaMis, setVistaMis] = useState<'mes' | 'marca'>('mes')
   const tieneAcumulado = !!fmt.acumular && fmt.acumular(hoja.id, []) !== null
   const conTabla = !!fmt.tablaPersonal?.(hoja.id)
   const costo = useMemo<CostoPlan | null>(() => {
@@ -526,13 +555,20 @@ export default function Formatos() {
               ))}
             </div>
           </div>
+          {hoja.id === 'mis' && (
+            <div className="seg lin" role="radiogroup" aria-label="Columnas" style={{ alignSelf: 'flex-start' }}>
+              {([['mes', 'Por mes · todas mis marcas'], ['marca', 'Por marca · año 2027']] as const).map(([v, n]) => (
+                <span key={v}><input type="radio" id={'vm-' + v} name="vistaMis" checked={vistaMis === v} onChange={() => setVistaMis(v)} /><label htmlFor={'vm-' + v}>{n}</label></span>))}
+            </div>
+          )}
+          {hoja.id === 'mis' && vistaMis === 'marca' ? <PorMarca fmt={fmt} marcas={conEnlaces!.X ?? []} nivel={nivel} /> :
           <Hoja fmt={fmt} hoja={hoja.id} datos={conEnlaces!} cols={cols} ife={ife} editable={puedeEditar} nivel={nivel} vinculadas={vinculadas}
             abiertos={fmt.id === 'FU-001' && hoja.id === 'marca' && ABIERTOS[marcaOk]?.sedes.includes(sedeOk) ? new Set(ABIERTOS[marcaOk].claves) : undefined}
             histReal={hist ? `real ene–${['', 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'][hist.meses] ?? ''}` : null} onCambio={(d) => {
             // lo enlazado no se guarda en esta hoja
             const M = { ...d.M }; Object.keys(enlaces).forEach((k) => { M[k] = datos.M[k] })
             cambiar({ ...d, M })
-          }} />
+          }} />}
           {fmt.id !== 'FU-003' && armado}
           {fmt.id !== 'FU-003' && <p className="muted small">El número gris al lado de cada rubro es su fila en el Excel. {hist
             ? `La columna «Histórico 2026» es el promedio mensual real del contable (${hist.meses} meses). Headcount, test drives e IF&E todavía no tienen histórico; alquileres, impuestos, seguros, honorarios y electricidad van al consolidado por sede.`
@@ -541,5 +577,33 @@ export default function Formatos() {
         </>
       )}
     </section>
+  )
+}
+
+/** «Mis marcas» por marca: una columna por marca con el valor del año, más el total. */
+function PorMarca({ fmt, marcas, nivel }: { fmt: FormatoDef; marcas: { marca: string; cols: Col[] }[]; nivel: '1' | '2' | '3' }) {
+  const filas = (fmt.filas('marca') as Fila[])
+  const anual = (m: { cols: Col[] }, id: string) => Number(m.cols[12]?.[id]) || 0
+  const tot = (id: string) => marcas.reduce((a, m) => a + anual(m, id), 0)
+  const fmtV = (v: number, ex: Record<string, unknown>) => ex.int ? entero(v) : money(v)
+  return (
+    <div className="sheet-wrap">
+      <table className="sheet rt-t" data-lvl={nivel}>
+        <thead><tr><th className="c-rub">Rubro</th>{marcas.map((m) => <th key={m.marca}>{m.marca}</th>)}<th className="c-yr">Total</th></tr></thead>
+        <tbody>{filas.map((f, i) => {
+          const [id, lab, t, x, , ex = {}] = f
+          if (t === 'sec') return <tr key={i} className="sec" data-l="2"><td className="c-rub">{lab}</td><td colSpan={marcas.length + 1} /></tr>
+          if (t === 'p') return <tr key={i} className="pct" data-l="1"><td className="c-rub"><div className="rub"><i /><em>{lab || '% sobre la venta'}</em></div></td>
+            {marcas.map((m) => <td key={m.marca}>{pct(fmt.pct(f, m.cols[12]))}</td>)}<td className="c-yr">{pct(tot(id) / (tot('venta') || 1))}</td></tr>
+          if (t === 'po') return null
+          const cls = [t === 's' ? 'sub' : t === 'g' ? 'grp' : '', String(ex.cls ?? ''), ex.ind ? 'ind' + ex.ind : ''].join(' ')
+          return <tr key={i} className={cls} data-l={fmt.nivel(f)}>
+            <td className="c-rub"><div className="rub"><i>{x || ''}</i><span><em>{lab}</em></span></div></td>
+            {marcas.map((m) => { const v = anual(m, id); return <td key={m.marca} className={v < -0.005 ? 'neg' : ''}>{ex.pct ? '' : fmtV(v, ex)}</td> })}
+            <td className={'c-yr' + (tot(id) < -0.005 ? ' neg' : '')}>{ex.pct ? '' : fmtV(tot(id), ex)}</td>
+          </tr>
+        })}</tbody>
+      </table>
+    </div>
   )
 }

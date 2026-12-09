@@ -43,7 +43,7 @@ export type Extra = Record<string, unknown> & {
 export type Fila = [string, string, string, number?, (Sup | null)?, Extra?]
 
 /** Alcance de una hoja: por sede × marca, consolidado de sede, Canal Corporativo, gastos de línea o total sin sede. */
-export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos'
+export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos' | 'mis'
 export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[] }
 export interface FormatoDef {
   id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L'
@@ -88,6 +88,7 @@ const FU001: FormatoDef = {
   id: 'FU-001', nombre: 'Unidades', linea: 'unidades',
   hojas: [
     { id: 'marca', nombre: 'Por sede × marca', alcance: 'marca', descripcion: 'Una hoja por cada marca en cada sede. Solo se llenan las celdas amarillas.' },
+    { id: 'mis', nombre: 'Mis marcas', alcance: 'mis', descripcion: 'Suma de tus hojas de marca en la sede, solo lectura: por mes (todas tus marcas juntas) o por marca (valores del año). No incluye los gastos comunes de la sede.' },
     { id: 'sede', nombre: 'Consolidado por sede', alcance: 'sede', descripcion: 'Lo llena el jefe de sede. Suma las hojas de marca de la sede; con el check Integrado resta los gastos de IF&E de la sede; abajo van los gastos propios de la sede (personal de sede, alquileres, servicios, gestión, impuestos, seguros y honorarios) hasta la utilidad de la sede. Los gastos de la sede se reparten a las marcas por su facturación de vehículos y los de IF&E según el margen de IF&E de cada marca, igual que en el Resumen (criterios provisionales). La depreciación va al esquema de empresa.' },
   ],
   ejemplo: (h) => {
@@ -97,7 +98,8 @@ const FU001: FormatoDef = {
     return { P: copia(XL.P), M }
   },
   filas: (h, d) => (h === 'sede' ? rowsSede((d?.X ?? []).map((m) => m.marca)) : FILAS001) as Fila[],
-  calcular: (h, d, ife) => h === 'sede' ? computeSede(d, d.X ?? [], d.IG ?? []) as unknown as Col[] : calcular001(h, d, ife),
+  calcular: (h, d, ife) => h === 'mis' ? (d.C ?? []) : h === 'sede' ? computeSede(d, d.X ?? [], d.IG ?? []) as unknown as Col[] : calcular001(h, d, ife),
+  calculada: (h) => h === 'mis',
   tablaPersonal: (h) => h === 'sede',
   nivel: ([id, , t, , , ex = {}]) => (t === 's' || id === 'u' || id === 'venta') ? 1 : ex.l2 ? 2 : (ex.ind || t === 'po') ? 3 : 2,
   pct: ([id, , , , , ex = {}], c) => ex.part ? c[id] : c[id] / c.venta,
