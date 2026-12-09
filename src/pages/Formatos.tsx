@@ -441,6 +441,7 @@ export default function Formatos() {
             <input type="radio" id="ife-i" name="ife" checked={ife} onChange={() => void cambiarIfe(true)} /><label htmlFor="ife-i">Integrado</label>
             <input type="radio" id="ife-n" name="ife" checked={!ife} onChange={() => void cambiarIfe(false)} /><label htmlFor="ife-n">Independiente</label>
           </div>
+          <small className="muted" title="En Integrado, la hoja de la marca suma intermediación, el margen de equipamiento (venta − costo) y la comisión F&I del vendedor. Los gastos propios de IF&E (asesores F&I, instalación, marketing, local, representación) se restan en el consolidado de la sede y en el Resumen. Detalle en Ayuda › 7.">{ife ? 'Suma ingresos y costos de F&I; sus gastos van en el consolidado de sede' : 'IF&E suma solo en FU-001-A'} · <a href="#/ayuda">Ayuda 7</a></small>
           {(!perm.esAdmin || perm.previa) && <small className="muted">{ife === ifeGlobal ? 'Solo cambia tu vista' : `Solo tu vista · el presupuesto oficial va en ${ifeGlobal ? 'Integrado' : 'Independiente'}`}</small>}
         </div>}
       </div>

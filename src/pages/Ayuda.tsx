@@ -220,7 +220,16 @@ export default function Ayuda() {
           </tbody>
         </table>
         <p>En tu hoja: <b>Intermediación (fila 26)</b> = créditos + seguros + fondos. <b>Equipamiento (fila 27)</b> = venta menos costo de GPS, MOK, GLP y accesorios. Tus vendedores ganan una comisión sobre ambas (fila 50).</p>
-        <Tip>Con el check en <i>Integrado</i> (como hoy) todo suma en tu MB 3. Si pasa a <i>Independiente</i>, IF&amp;E se reporta aparte.</Tip>
+        <h3>Check IF&amp;E: Integrado o Independiente</h3>
+        <p>El presupuesto oficial va en <b>Independiente</b> (lo fija administración). Cada persona puede cambiar <b>su propia vista</b> con el check de Formatos: no cambia lo que se guarda ni lo que ven los demás.</p>
+        <table className="tbl ay-tbl">
+          <thead><tr><th>Modo</th><th>Qué pasa en la hoja de tu marca (FU-001)</th></tr></thead>
+          <tbody>
+            <tr><td><b>Independiente</b></td><td>Las filas de IF&amp;E (26 a 37 y 50) quedan en cero y en gris. El financiamiento y el equipamiento se ven y suman solo en <b>FU-001-A · IF&amp;E</b>.</td></tr>
+            <tr><td><b>Integrado</b></td><td>Entran a tu MB 3 y a tu MC: la <b>intermediación financiera</b> (fila 26), la <b>venta menos el costo</b> de GPS, MOK, GLP y accesorios (filas 28 a 37) y la <b>comisión e incentivo F&amp;I del vendedor</b> con su carga laboral (fila 50).</td></tr>
+          </tbody>
+        </table>
+        <p className="ay-nota ojo"><b>Ojo</b><span>En Integrado, la hoja de la marca <b>no resta los gastos propios de IF&amp;E</b>: sueldos de asesores F&amp;I, instalación, marketing de financiamiento y de accesorios, local y representación. Esos se cargan en el consolidado de IF&amp;E de la sede (FU-001-A) y entran en el <b>consolidado de Unidades de la sede</b> como «(−) Gastos de IF&amp;E de la sede», repartidos a cada marca según su margen de IF&amp;E. Los gastos de línea de IF&amp;E se reparten entre sedes por facturación de vehículos. Por eso, en Integrado el MC de tu marca sale más alto que su resultado final.</span></p>
       </Seccion>
 
       <Seccion id="historico" n={8} titulo="El histórico 2026, tu mejor referencia">
