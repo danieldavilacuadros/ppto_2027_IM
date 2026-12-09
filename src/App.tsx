@@ -53,7 +53,7 @@ export default function App() {
         <nav className="tabs" aria-label="Secciones">
           <NavLink to="/" end>Inicio</NavLink>
           <NavLink to="/ppto">Resumen</NavLink>
-          <NavLink to="/formatos">Formatos</NavLink>
+          <NavLink to="/formatos">Carga PPTO 2027</NavLink>
           <NavLink to="/ayuda">Manual de uso</NavLink>
           {esAdmin && <NavLink to="/configuracion">Configuración</NavLink>}
         </nav>

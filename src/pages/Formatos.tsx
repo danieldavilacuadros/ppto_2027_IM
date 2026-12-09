@@ -433,7 +433,7 @@ export default function Formatos() {
     <section className="stack fmt">
       <div className="head">
         <div>
-          <h1>Formatos</h1>
+          <h1>Carga de Presupuestos 2027</h1>
           <p className="muted">Solo se llenan las celdas amarillas; todo lo demás se calcula. Ves solo las sedes y marcas que tienes asignadas.</p>
         </div>
         <div className="moneda" role="note" aria-label="Moneda de trabajo: dólares americanos, sin IGV">
@@ -443,7 +443,7 @@ export default function Formatos() {
 
       <nav className="subtabs" aria-label="Formato">
         {visibles.map((f) => <a key={f.id} href="#" className={f.id === fmt.id ? 'active' : ''}
-          onClick={(e) => { e.preventDefault(); setFmtId(f.id); setHojaId('marca'); recordar('ppto-fmt', f.id) }}>{f.id} · {f.nombre}</a>)}
+          onClick={(e) => { e.preventDefault(); setFmtId(f.id); setHojaId('marca'); recordar('ppto-fmt', f.id) }} title={f.id}>{f.nombre}</a>)}
       </nav>
 
       <div className="ptool">
