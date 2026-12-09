@@ -56,7 +56,9 @@ export default function Ratios() {
   }, [])
 
   const propio = perm.listo && !esGerente && !(perm.esAdmin && !perm.previa)
-  const b = useMemo(() => base && cat ? calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, ife) : null, [base, cat, ife])
+  // el check IF&E solo aplica a Unidades; los demás negocios se miden como en el Resumen (IF&E independiente)
+  const ifeEf = ife && neg === 'unid'
+  const b = useMemo(() => base && cat ? calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, ifeEf) : null, [base, cat, ifeEf])
   // sede × marca que la persona puede ver, con sus gastos de sede repartidos (solo si ve el consolidado de la sede)
   const filas = useMemo<Item[]>(() => {
     if (!b || !perm.listo) return []
