@@ -8,12 +8,15 @@ import './presupuesto.css'
 
 // ───────────────────────── Vista por sede (datos en vivo del motor del Resumen, IF&E independiente) ─────────────────────────
 type Neg = 'unid' | 'posv' | 'fin' | 'semi' | 'lub'
-type Met = 'vol' | 'fact' | 'mb' | 'mc'
-type Valores = [number | null, number, number, number] // volumen, facturación, MB, RON (año)
+type Met = 'vol' | 'fact' | 'mb' | 'mc' | 'ro' | 'ron' | 'rej'
+type Valores = [number | null, number, number, number, number] // volumen, facturación, MB, MC, RO (año)
 const NEG: Record<Neg, string> = { unid: 'Unidades', posv: 'Posventa', fin: 'Financiamiento', semi: 'Seminuevos', lub: 'Lubricantes' }
 const COL: Record<Neg, string> = { unid: '#DDA640', posv: '#2F55B4', fin: '#1F5E3A', semi: '#8C8574', lub: '#7A4E00' }
 const VOL: Record<Neg, string | null> = { unid: 'Unidades', posv: 'Pasos', fin: null, semi: 'Unidades', lub: 'Barriles' }
-const MET: Record<Met, string> = { vol: 'Volumen', fact: 'Facturación', mb: 'MB', mc: 'RON' }
+const MET: Record<Met, string> = { vol: 'Volumen', fact: 'Facturación', mb: 'MB', mc: 'MC', ro: 'RO', ron: 'RON', rej: 'Resul. Ejercicio' }
+/** líneas de cada negocio; RON y Resultado del Ejercicio son solo de la empresa */
+const DE_NEG: Met[] = ['vol', 'fact', 'mb', 'mc', 'ro']
+const CON_PCT: Met[] = ['mb', 'mc', 'ro']
 const DE_SEDE: Neg[] = ['unid', 'posv', 'fin']
 const ORDEN = ['AREQUIPA', 'CUSCO', 'ICA', 'JULIACA', 'TRUJILLO', 'PIURA']
 const INI: Record<string, string> = { AREQUIPA: 'AQ', CUSCO: 'CU', ICA: 'IC', JULIACA: 'JU', TRUJILLO: 'TR', PIURA: 'PI', Seminuevos: 'SN', Lubricantes: 'LU' }
@@ -32,9 +35,10 @@ function armarDatos(piezas: Pieza[]) {
   for (const p of piezas) {
     const n = NEG_PIEZA[p.negocio]; if (!n) continue
     const t = n === 'semi' ? 'Seminuevos' : n === 'lub' ? 'Lubricantes' : p.sede; if (!t) continue
-    const v = (D[t] ??= {})[n] ??= [n === 'fin' ? null : 0, 0, 0, 0]
+    const v = (D[t] ??= {})[n] ??= [n === 'fin' ? null : 0, 0, 0, 0, 0]
     if (v[0] != null) v[0] += Number(p.vol?.[12]) || 0
     v[1] += Number(p.fact?.[12]) || 0; v[2] += Number(p.mb?.[12]) || 0; v[3] += Number(p.mc?.[12]) || 0
+    v[4] += (Number(p.mc?.[12]) || 0) + (Number(p.gs?.[12]) || 0) // RO = MC + gastos de sede (en negativo)
   }
   const sedes = Object.keys(D).filter((s) => s !== 'Seminuevos' && s !== 'Lubricantes')
     .sort((a, b) => (ORDEN.indexOf(a) + 1 || 99) - (ORDEN.indexOf(b) + 1 || 99) || a.localeCompare(b))
@@ -97,17 +101,17 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
   const armar = (s: string) => {
     const negs = (Object.keys(NEG) as Neg[]).filter((n) => okNeg(n) && D[s]?.[n])
     const pend = sedes.includes(s) ? DE_SEDE.filter((n) => okNeg(n) && !D[s]?.[n]) : []
-    const t = [1, 2, 3].map((i) => negs.reduce((a, n) => a + (D[s][n]![i] as number), 0))
-    return { s, negs, pend, fact: t[0], mb: t[1], mc: t[2] }
+    const t = [1, 2, 3, 4].map((i) => negs.reduce((a, n) => a + (D[s][n]![i] as number), 0))
+    return { s, negs, pend, fact: t[0], mb: t[1], mc: t[2], ro: t[3] }
   }
   const cards = sedes.filter(okSede).map(armar).filter((c) => c.negs.length || c.pend.length)
   const solos = okSede('sin') ? ['Seminuevos', 'Lubricantes'].filter((s) => D[s]).map(armar).filter((c) => c.negs.length) : []
   const todas = [...cards, ...solos]
-  const T = todas.reduce((a, c) => ({ fact: a.fact + c.fact, mb: a.mb + c.mb, mc: a.mc + c.mc }), { fact: 0, mb: 0, mc: 0 })
+  const T = todas.reduce((a, c) => ({ fact: a.fact + c.fact, mb: a.mb + c.mb, mc: a.mc + c.mc, ro: a.ro + c.ro }), { fact: 0, mb: 0, mc: 0, ro: 0 })
   const uni = cards.reduce((a, c) => a + (c.negs.includes('unid') ? (D[c.s].unid![0] ?? 0) : 0), 0)
   const maxF = Math.max(...todas.map((c) => c.fact), 1)
   const negsG = (Object.keys(NEG) as Neg[]).filter((n) => todas.some((c) => c.negs.includes(n)))
-  const G: Partial<Record<Neg, Valores>> = Object.fromEntries(negsG.map((n) => [n, [0, 1, 2, 3].map((i) =>
+  const G: Partial<Record<Neg, Valores>> = Object.fromEntries(negsG.map((n) => [n, [0, 1, 2, 3, 4].map((i) =>
     i === 0 && n === 'fin' ? null : todas.reduce((a, c) => a + (c.negs.includes(n) ? Number(D[c.s][n]![i]) || 0 : 0), 0)) as Valores]))
 
   const tarjeta = (c: { s: string; negs: Neg[]; pend: Neg[]; fact: number }, vals: Partial<Record<Neg, Valores>>, pos: string, cls: string, maxi: number, titulo: string) => (
@@ -120,8 +124,8 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
         return (
           <div key={n} className="pp-neg" style={{ ['--c' as string]: COL[n] }}>
             <b>{NEG[n]}</b>
-            {mets.filter((m) => m !== 'vol' || VOL[n]).map((m) => {
-              const i = (Object.keys(MET) as Met[]).indexOf(m), lab = m === 'vol' ? '# ' + VOL[n] : MET[m], conPct = m === 'mb' || m === 'mc'
+            {mets.filter((m) => DE_NEG.includes(m) && (m !== 'vol' || VOL[n])).map((m) => {
+              const i = DE_NEG.indexOf(m), lab = m === 'vol' ? '# ' + VOL[n] : MET[m], conPct = CON_PCT.includes(m)
               if (!v) return <div key={m} className="pp-kv"><i>{lab}</i><span className="pv">Pendiente</span>{conPct ? <em className="pp-pct pp-pp">%</em> : <em />}</div>
               const x = v[i]; const neg = x != null && x < 0
               return <div key={m} className="pp-kv"><i>{lab}</i><span className={neg ? 'n' : ''}>{fmt(x)}</span>{conPct ? <em className={'pp-pct' + (neg ? ' n' : '')}>{pct(x ?? 0, v[1])}</em> : <em />}</div>
@@ -129,6 +133,12 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
           </div>
         )
       })}
+      {cls === 'global' && mets.some((m) => m === 'ron' || m === 'rej') && (
+        <div className="pp-neg pp-empresa" style={{ ['--c' as string]: '#1F1E1B' }}>
+          <b>Empresa</b>
+          {(['ron', 'rej'] as Met[]).filter((m) => mets.includes(m)).map((m) => <div key={m} className="pp-kv"><i>{MET[m]}</i><span className="pv">Pendiente</span><em className="pp-pct pp-pp">%</em></div>)}
+        </div>
+      )}
     </article>
   )
   const cols = `repeat(${cards.length + (solos.length ? 1 : 0)},minmax(0,1fr))${todas.length > 1 ? ' minmax(0,1.6fr)' : ''}`
@@ -141,7 +151,10 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
         <div className="pp-kpis">
           <div className="pp-kpi oro"><span>Facturación</span><b>{mill(T.fact)}</b><i>{todas.length} etiqueta{todas.length === 1 ? '' : 's'} visibles</i></div>
           <div className="pp-kpi"><span>MB</span><b>{mill(T.mb)}</b><i><strong>{pct(T.mb, T.fact)}</strong> de la facturación</i></div>
-          <div className="pp-kpi"><span>RON</span><b>{mill(T.mc)}</b><i><strong>{pct(T.mc, T.fact)}</strong> de la facturación</i></div>
+          <div className="pp-kpi"><span>MC</span><b>{mill(T.mc)}</b><i><strong>{pct(T.mc, T.fact)}</strong> de la facturación</i></div>
+          <div className="pp-kpi"><span>RO</span><b>{mill(T.ro)}</b><i><strong>{pct(T.ro, T.fact)}</strong> de la facturación</i></div>
+          <div className="pp-kpi pend"><span>RON</span><b>Pendiente</b><i>Gastos generales, provisiones e inversiones</i></div>
+          <div className="pp-kpi pend"><span>Resul. Ejercicio</span><b>Pendiente</b><i>RON − 8% participación − 29.5% IR</i></div>
           {okNeg('unid') && uni > 0 && <div className="pp-kpi"><span>Vehículos nuevos</span><b>{fmt(uni)}</b><i>unidades en el año</i></div>}
         </div>
       </section>
@@ -153,7 +166,7 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
         </div>
       ) : <p className="pp-vacio">No hay datos para esta combinación: Seminuevos y Lubricantes no tienen sede. Cambia el negocio o la sede.</p>}
       <p className="pp-aviso"><b>Versión 1 del presupuesto</b> · Montos aproximados, aún pendientes de afinar gastos y costos.</p>
-      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. % de MB y RON sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo. MB = margen final (MB3). RON = margen de contribución (MC Marca). Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
+      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. MB = margen final (MB3). <b>MC</b> = margen de contribución: no incluye los gastos comunes de la sede. <b>RO</b> = resultado operativo: MC menos los gastos de la sede. <b>RON</b> = RO menos gastos generales de la empresa, provisión por valorización de existencias, exposición al tipo de cambio (solo en la vista en soles) e inversiones por proyecto; se calcula solo para toda la empresa y está pendiente de carga. <b>Resultado del ejercicio</b> = RON menos 8% de participación de trabajadores y 29.5% de impuesto a la renta sobre el saldo (sin impuestos si el RON es negativo). % de MB, MC y RO sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo; no tiene gastos de sede, así que su RO es igual a su MC. Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
     </>
   )
 }

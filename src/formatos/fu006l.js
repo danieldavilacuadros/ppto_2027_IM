@@ -105,5 +105,5 @@ export function rowsL(){
     ['','Gastos propios del negocio','sec'],
     ...grp('alq','Alquiler',68),...grp('depm','Depreciación y mantenimiento',73),...grp('sbas','Servicios básicos',79),...grp('fin','Financieros',86),
     ['gest','Gastos propios del negocio','s',null,null,{cls:'gop'}],
-    ['ro','Resultado operativo','s',91,null,{cls:'mc'}],['ro','% sobre la facturación bruta','p']];
+    ['ro','Resultado operativo (RO)','s',91,null,{cls:'mc'}],['ro','% sobre la facturación bruta','p']];
 }

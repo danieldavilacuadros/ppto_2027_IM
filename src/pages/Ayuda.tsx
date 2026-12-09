@@ -52,7 +52,7 @@ export default function Ayuda() {
         <table className="tbl ay-tbl">
           <thead><tr><th>Formato</th><th>Qué es</th><th>Tú</th></tr></thead>
           <tbody>
-            <tr><td><b>FU-001 · Unidades</b></td><td>Venta de autos de tu marca, mes a mes, hasta el MC Marca (margen de contribución)</td><td><span className="tg e">llenas</span></td></tr>
+            <tr><td><b>FU-001 · Unidades</b></td><td>Venta de autos de tu marca, mes a mes, hasta el Margen de Contribución (MC)</td><td><span className="tg e">llenas</span></td></tr>
             <tr><td>FU-001-A · IF&amp;E</td><td>Créditos, seguros, fondos, GPS, MOK, GLP y accesorios</td><td><span className="tg v">solo ves</span> lo prepara F&amp;I</td></tr>
             <tr><td>FU-001-B · Marketing</td><td>Gasto de marketing y lo que devuelve la marca</td><td><span className="tg v">solo ves</span> lo prepara Marketing</td></tr>
             <tr><td>Histórico 2026</td><td>Lo que realmente pasó de enero a agosto 2026, según contabilidad</td><td><span className="tg v">solo ves</span> para comparar</td></tr>
@@ -83,7 +83,7 @@ export default function Ayuda() {
           <li><b>Formato:</b> <i>FU-001 · Unidades</i>, <i>FU-001-A · IF&amp;E</i> y <i>FU-001-B · Marketing</i>. Tú trabajas en FU-001.</li>
           <li><b>Sede</b> y <b>Marca:</b> solo aparecen las tuyas. Cada sede + marca es una hoja distinta.</li>
           <li><b>Check IF&amp;E:</b> lo define administración. Hoy está en <i>Integrado</i>: el financiamiento y el equipamiento suman en tu hoja.</li>
-          <li><b>Indicadores:</b> total 2027 de unidades, venta, MB 3, gastos y MC Marca.</li>
+          <li><b>Indicadores:</b> total 2027 de unidades, venta, MB 3, gastos y Margen de Contribución (MC).</li>
           <li><b>Estado de guardado</b> y de dónde llegan los datos enlazados.</li>
           <li><b>Ver:</b> <i>Totales</i> para el resumen, <i>Todas las filas</i> para llenar.</li>
         </ol>
@@ -106,7 +106,7 @@ export default function Ayuda() {
               <tr><td><span className="ay-m grp">Fletes</span></td><td>Grupo: suma lo sangrado debajo</td></tr>
               <tr><td><span className="ay-m sub">MB 1</span></td><td>Un margen: resultado hasta ahí</td></tr>
               <tr><td><span className="ay-m gop">Gastos</span></td><td>Total de gastos de operación</td></tr>
-              <tr><td><span className="ay-m mc">MC</span></td><td>MC Marca: margen de contribución de la marca, el resultado de tu hoja</td></tr>
+              <tr><td><span className="ay-m mc">MC</span></td><td>Margen de Contribución, el resultado de tu hoja (sin los gastos comunes de la sede)</td></tr>
               <tr><td><span className="src">FU-001-A</span></td><td>Llega de otro formato, no se escribe aquí</td></tr>
               <tr><td>(1,200)</td><td>Gasto o costo: resta</td></tr>
             </tbody>
@@ -133,7 +133,7 @@ export default function Ayuda() {
         </div>
         <div className="ay-ejemplo">
           <b>Ejemplo · Arequipa · Hyundai</b>
-          <p>Enero viene con <b>263 unidades</b> y ticket <b>16,159</b> → venta 263 × 16,159 = <b>4,249,817</b>. Si lo cambias a <b>270</b>, la venta pasa a <b>4,362,930</b> y se mueven solos el costo, los márgenes, las comisiones, el financiamiento y el MC Marca.</p>
+          <p>Enero viene con <b>263 unidades</b> y ticket <b>16,159</b> → venta 263 × 16,159 = <b>4,249,817</b>. Si lo cambias a <b>270</b>, la venta pasa a <b>4,362,930</b> y se mueven solos el costo, los márgenes, las comisiones, el financiamiento y el Margen de Contribución.</p>
         </div>
         <p><b>Lo que NO se escribe en FU-001</b> (aunque lo veas): intermediación, GPS, MOK, GLP y accesorios (vienen de FU-001-A); gasto y recobro de marketing (vienen de FU-001-B); y lo marcado <i>fijo</i>: flete al cliente, venta y costo de placa, sueldos básicos y equipos por vendedor.</p>
       </Seccion>
@@ -151,7 +151,7 @@ export default function Ayuda() {
       </Seccion>
 
       <Seccion id="calculo" n={6} titulo="Cómo calcula FU-001">
-        <p>Cada mes sube en cuatro escalones: <span className="ay-esc">MB 1</span> → <span className="ay-esc">MB 2</span> → <span className="ay-esc">MB 3</span> → <span className="ay-esc mc">MC Marca</span>. El ejemplo es un mes con <b>120 unidades</b> y ticket <b>16,251</b>. Abre cada escalón para ver el detalle.</p>
+        <p>Cada mes sube en cuatro escalones: <span className="ay-esc">MB 1</span> → <span className="ay-esc">MB 2</span> → <span className="ay-esc">MB 3</span> → <span className="ay-esc mc">Margen de Contribución</span>. El ejemplo es un mes con <b>120 unidades</b> y ticket <b>16,251</b>. Abre cada escalón para ver el detalle.</p>
         <details className="ay-det" open>
           <summary>Volumen y MB 1 · margen teórico</summary>
           <Tabla filas={[
@@ -183,7 +183,7 @@ export default function Ayuda() {
           ]} />
         </details>
         <details className="ay-det">
-          <summary>Gastos de operación y MC Marca</summary>
+          <summary>Gastos de operación y Margen de Contribución</summary>
           <Tabla filas={[
             ['47 Headcount', 'Unidades ÷ ventas por vendedor', '120 ÷ 18 = 6.67'],
             ['49 Comisiones de unidades', 'MB 2 × % de comisión', '114,311 × −14 % = (16,003)'],
@@ -198,7 +198,7 @@ export default function Ayuda() {
             ['77 Interés por stock', 'Tasa ÷ 12 × unidades × stock (veces la venta) × ticket × % en sobrestadía', '(2,925)'],
             ['81 Viajes', 'Lo escribes tú, mes a mes', '(1,354)'],
             ['84 Gastos de operación', 'Suma de todos los gastos', '(79,245)'],
-            ['87 MC Marca', 'MB 3 + gastos de operación', '205,735 − 79,245 = 126,491'],
+            ['87 Margen de Contribución (MC)', 'MB 3 + gastos de operación', '205,735 − 79,245 = 126,491'],
           ]} />
         </details>
         <Tip>Debajo de cada margen, la fila en cursiva muestra el <b>% sobre la venta</b>. En el ejemplo, el MC es <b>6.5 %</b>.</Tip>
@@ -282,7 +282,7 @@ export default function Ayuda() {
             ['MB 2', 'MB 1 menos cortesías y fletes'],
             ['MB 3', 'MB 2 más financiamiento, equipamiento, bonos de marca y placas'],
             ['Gastos de operación', 'Personal, marketing, tienda, PDI, test drive, intereses y viajes'],
-            ['MC Marca', 'MB 3 menos gastos: lo que la marca aporta a la sede'], ['MC Sede', 'MC Marca menos los gastos de la sede (personal, alquileres, servicios…)'],
+            ['Margen de Contribución (MC)', 'MB 3 menos gastos: lo que la marca aporta a la sede; no incluye los gastos comunes de la sede'], ['Resultado operativo (RO)', 'MC menos los gastos de la sede (personal, alquileres, servicios…)'], ['Resultado operativo neto (RON)', 'RO menos gastos generales de la empresa, provisión de existencias, tipo de cambio (vista en soles) e inversiones; solo a nivel empresa'], ['Resultado del ejercicio', 'RON menos 8% de participación de trabajadores y 29.5% de impuesto a la renta sobre el saldo'],
             ['IF&E', 'Intermediación financiera (créditos, seguros, fondos) y equipamiento (GPS, MOK, GLP, accesorios)'],
             ['Penetración', 'De cada 100 unidades vendidas, cuántas llevan ese producto'],
             ['PDI', 'Preparación antes de entregar: pulidos, reparaciones y no conformidades'],
@@ -301,7 +301,7 @@ export default function Ayuda() {
           <li>Los gastos están en negativo</li>
           <li>Llenaste test drive y viajes mes a mes</li>
           <li>La nota dice <i>IF&amp;E llega de FU-001-A</i></li>
-          <li>El MC Marca 2027 tiene sentido frente al histórico</li>
+          <li>El Margen de Contribución 2027 tiene sentido frente al histórico</li>
           <li>El estado dice <i>Guardado</i></li>
         </ul>
         <p className="ay-fin">¡Listo! Gracias por tu tiempo: con tu hoja armamos el presupuesto 2027 de toda la empresa.</p>

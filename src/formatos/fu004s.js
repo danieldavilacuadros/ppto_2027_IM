@@ -119,6 +119,6 @@ export function rowsS(){
     ['plan','Tabla de personal (coordinador, gerente comercial…)','c',null,null,{ind:1,src:'Tabla de personal'}]];
   GRUPOS.forEach(([g,n])=>{ R.push([g,n,'g']);
     GS.filter(x=>x[2]===g).forEach(([id,lab])=>R.push([id,lab,'in',null,null,{ind:1,m:id,note:'Monto del mes (US$, en negativo)'}])); });
-  R.push(['gsede','Gastos de la sede','s',null,null,{cls:'gop'}],['usede','MC Sede · Seminuevos','s',null,null,{cls:'mc'}],['usede','','p']);
+  R.push(['gsede','Gastos de la sede','s',null,null,{cls:'gop'}],['usede','Resultado operativo (RO) · Seminuevos','s',null,null,{cls:'mc'}],['usede','','p']);
   return R;
 }

@@ -96,7 +96,7 @@ const FU001: FormatoDef = {
   tablaPersonal: (h) => h === 'sede',
   nivel: ([id, , t, , , ex = {}]) => (t === 's' || id === 'u' || id === 'venta') ? 1 : ex.l2 ? 2 : (ex.ind || t === 'po') ? 3 : 2,
   pct: ([id, , , , , ex = {}], c) => ex.part ? c[id] : c[id] / c.venta,
-  kpis: (h) => h === 'sede' ? [['Unidades 2027', 'u', 'int'], ['Contribución del negocio', 'cneg', 'money'], ['Gastos de la sede', 'gsede', 'money'], ['MC Sede 2027', 'usede', 'money']] : [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Gastos de operación', 'gop', 'money'], ['MC Marca', 'mc', 'money']],
+  kpis: (h) => h === 'sede' ? [['Unidades 2027', 'u', 'int'], ['Contribución del negocio', 'cneg', 'money'], ['Gastos de la sede', 'gsede', 'money'], ['RO de la sede 2027', 'usede', 'money']] : [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Gastos de operación', 'gop', 'money'], ['Margen de contribución (MC)', 'mc', 'money']],
 }
 
 // ───────── FU-001-A ─────────
@@ -163,7 +163,7 @@ const FU004S: FormatoDef = {
   tablaPersonal: () => true,
   nivel: ([id, , t, , , ex = {}]) => (t === 's' || ['u', 'venta'].includes(id)) ? 1 : (t === 'g' || ex.l2) ? 2 : 3,
   pct: ([id], c) => c[id] / c.venta,
-  kpis: () => [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución', 'mc', 'money'], ['MC Sede · Seminuevos', 'usede', 'money']],
+  kpis: () => [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['RO · Seminuevos', 'usede', 'money']],
 }
 
 // ───────── FU-006-L ─────────
@@ -177,7 +177,7 @@ const FU006L: FormatoDef = {
   calcular: (_h, d) => computeL(d) as unknown as Col[],
   nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
   pct: ([id], c) => c[id] / c.fact,
-  kpis: () => [['Barriles 2027', 'barr', 'int'], ['Facturación bruta', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución', 'mc', 'money'], ['Resultado operativo', 'ro', 'money']],
+  kpis: () => [['Barriles 2027', 'barr', 'int'], ['Facturación bruta', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ro', 'money']],
 }
 
 // ───────── FU-002 ─────────
@@ -193,7 +193,7 @@ const FU002: FormatoDef = {
   calcular: (_h, d) => compute002(d) as unknown as Col[],
   nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
   pct: ([id], c) => c[id] / c.fact,
-  kpis: (h) => [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['MC Marca', 'mc', 'money'], ['Resultado operativo neto', 'ron', 'money']],
+  kpis: (h) => [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ron', 'money']],
 }
 
 export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU004S, FU006L]

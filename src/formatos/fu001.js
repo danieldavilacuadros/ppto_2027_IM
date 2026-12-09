@@ -107,6 +107,6 @@ export const FILAS=[
     ['via','Viajes (solo de marcas)','in',81,null,{m:'viajes',ind:1}],
     ['gop','Gastos de operación','s',84,null,{cls:'gop'}],
     ['gop','','p'],
-    ['mc','MC Marca','s',87,null,{cls:'mc'}],
+    ['mc','Margen de contribución (MC)','s',87,null,{cls:'mc',note:'No incluye los gastos comunes de la sede (esos van en el RO)'}],
     ['mc','','p']
   ];
