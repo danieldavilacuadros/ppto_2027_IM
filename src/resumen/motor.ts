@@ -6,6 +6,7 @@ import { XU, GS, computeSede, gastosDesdeHistorico } from '../formatos/fu001sede
 import { XS, computeS } from '../formatos/fu004s.js'
 import { XLUB, computeL } from '../formatos/fu006l.js'
 import { X002, compute002 } from '../formatos/fu002.js'
+import { estructura, impuestos, type Estructura } from '../formatos/fu003'
 
 export type Serie = number[] // 13: ene…dic, año
 export interface Nodo {
@@ -29,7 +30,7 @@ export interface Nodo {
 }
 export interface HojaBD { formato: string; hoja: string; sede: string; alcance: string; datos: Partial<Datos> }
 export interface Resumen {
-  kpi: { u: Serie; fact: Serie; mb: Serie; mc: Serie; res: Serie }
+  kpi: { u: Serie; fact: Serie; mb: Serie; mc: Serie; res: Serie; ron: Serie | null; rej: Serie | null }
   negocios: Nodo[]
   sedes: Nodo[]
   marcas: Nodo[]
@@ -63,7 +64,7 @@ export interface Pieza {
   /** gastos de la sede que le tocan (reparto por facturación) */
   gs?: Serie
 }
-export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean }
+export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean; est: Estructura }
 export interface Filtro { sedes: string[]; marcas: string[]; negocios: string[] }
 
 /** Calcula todas las piezas con los motores de los formatos (lo pesado; se hace una vez por modo de IF&E). */
@@ -232,7 +233,8 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', vol: de(corpC, ops), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')) })
   if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area })
   const marcas = [...new Set(porSede.flatMap((x) => x.marcas.map((m) => m.marca)))].sort((a, b) => om(a) - om(b))
-  return { piezas, avisos, sedes, marcas, ife }
+  const est = estructura(hojas.filter((x) => x.formato === 'FU-003') as { hoja: string; alcance: string; datos: Partial<Datos> | null }[])
+  return { piezas, avisos, sedes, marcas, ife, est }
 }
 
 export const NEGOCIOS: Record<string, string> = { unidades: 'Unidades', ife: 'IF&E', posv: 'Posventa', semi: 'Seminuevos', lub: 'Lubricantes', corp: 'Canal Corporativo' }
@@ -308,9 +310,21 @@ export function agrupar(b: Base, f: Filtro): Resumen {
   negs.push({ id: 'contrib', nombre: 'Total de los negocios', fact, mb, mc: contrib, gsede: suma(negocioPs, 'gs'), util: resNeg, tipo: 'sub' })
   if (de_('mkt').length) negs.push({ id: 'mkt', nombre: 'Marketing · gastos del área', util: area, tipo: 'ajuste', nota: 'El marketing de cada marca ya está en Unidades; esto es el área (va a FU-003)' })
   const filtrado = conSede || conMarca || conNeg
-  if (!filtrado) negs.push(pend('fu003', 'Estructura de la empresa (FU-003)', ''))
-  const tituloTotal = filtrado ? 'Resultado de lo filtrado' : 'Resultado de la empresa (antes de estructura)'
-  negs.push({ id: 'total', nombre: tituloTotal, fact, mb, util: res, tipo: 'total' })
+  // RON y resultado del ejercicio: solo para toda la empresa, con la estructura (FU-003) cargada
+  const conEst = !filtrado && b.est.hay
+  const ron = conEst ? sum(res, b.est.total) : null
+  const imp = ron ? impuestos(ron) : null
+  if (!filtrado) {
+    if (conEst) {
+      negs.push({ id: 'ro', nombre: 'RO de la empresa (antes de estructura)', fact, mb, util: res, tipo: 'sub' })
+      negs.push({ id: 'fu003', nombre: 'Estructura de la empresa (FU-003)', util: b.est.total, tipo: 'ajuste', nota: 'Áreas de backoffice, provisión de existencias, tipo de cambio e inversiones' })
+      negs.push({ id: 'ron', nombre: 'RON · resultado operativo neto', util: ron!, tipo: 'sub' })
+      negs.push({ id: 'imp', nombre: 'Participación (8 %) e impuesto a la renta (29.5 %)', util: sum(imp!.part, imp!.ir), tipo: 'ajuste' })
+    } else negs.push(pend('fu003', 'Estructura de la empresa (FU-003)', ''))
+  }
+  const tituloTotal = filtrado ? 'Resultado de lo filtrado' : conEst ? 'Resultado del ejercicio' : 'Resultado de la empresa (antes de estructura)'
+  const resFinal = imp ? imp.rej : res
+  negs.push({ id: 'total', nombre: tituloTotal, fact, mb, util: resFinal, tipo: 'total' })
 
   // ── Por sede (→ marca y Seminuevos)
   const sedePs = negocioPs.filter((p) => p.sede !== null)
@@ -333,7 +347,9 @@ export function agrupar(b: Base, f: Filtro): Resumen {
   const pl = de_('lub'); if (pl.length) extra.push({ id: 's|lub', nombre: 'Lubricantes (nacional)', fact: suma(pl, 'fact'), cneg: suma(pl, 'mc'), gsede: suma(pl, 'gs'), util: util(pl), tipo: 'ajuste' })
   const pc = de_('corp'); if (pc.length) extra.push({ id: 's|corp', nombre: 'Canal Corporativo (IF&E)', fact: suma(pc, 'fact'), util: suma(pc, 'mc'), tipo: 'ajuste' })
   if (de_('mkt').length) extra.push({ id: 's|mkt', nombre: 'Marketing · gastos del área', util: area, tipo: 'ajuste' })
-  const totE: Nodo = { id: 's|emp', nombre: tituloTotal, fact, util: res, tipo: 'total' }
+  if (conEst) extra.push({ id: 's|est', nombre: 'Estructura de la empresa (FU-003)', util: b.est.total, tipo: 'ajuste' },
+    { id: 's|imp', nombre: 'Participación (8 %) e impuesto a la renta (29.5 %)', util: sum(imp!.part, imp!.ir), tipo: 'ajuste' })
+  const totE: Nodo = { id: 's|emp', nombre: tituloTotal, fact, util: resFinal, tipo: 'total' }
 
   // ── Por marca (nacional → sede)
   const marcaPs = negocioPs.filter((p) => p.marca !== null)
@@ -346,7 +362,7 @@ export function agrupar(b: Base, f: Filtro): Resumen {
   marcasN.push({ ...filaMarca('m|tot', 'Total marcas', marcaPs), tipo: 'total' })
 
   return {
-    kpi: { u: suma(P.filter((p) => p.negocio === 'unidades'), 'vol'), fact, mb, mc: contrib, res },
+    kpi: { u: suma(P.filter((p) => p.negocio === 'unidades'), 'vol'), fact, mb, mc: contrib, res, ron, rej: imp?.rej ?? null },
     negocios: negs, sedes: [...sedesN, totS, ...extra, totE], marcas: marcasN, avisos: b.avisos,
   }
 }

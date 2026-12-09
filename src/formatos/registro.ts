@@ -6,6 +6,7 @@ import { XU, computeSede, rowsSede } from './fu001sede.js'
 import { XS, computeS, rowsS } from './fu004s.js'
 import { XLUB, computeL, rowsL } from './fu006l.js'
 import { X002, compute002, rows002 } from './fu002.js'
+import { ejemplo003, filas003, calcular003 } from './fu003'
 
 export type Col = Record<string, number>
 /** Un puesto de la tabla de personal. fijo y monto en S/ al mes; val de % como fracción. */
@@ -27,6 +28,10 @@ export type Datos = {
   X?: { marca: string; cols: Col[]; ifeMb?: number[] }[]
   /** FU-001 sede: gastos del consolidado de IF&E de la sede, 12 meses (no se guarda) */
   IG?: number[]
+  /** FU-003: agrupaciones y conceptos que arma cada área (se guarda) */
+  G?: { id: string; n: string; c: { id: string; n: string }[] }[]
+  /** FU-003 total: nombres de las áreas y de las agrupaciones de conceptos (no se guarda) */
+  A?: { areas: { id: string; n: string }[]; grupos: { id: string; n: string }[] }
 }
 // [id, rubro, tipo, fila Excel, supuesto, extra]
 export type Sup = { k: string; f: 'pct' | 'num' | 'num1'; e?: number; note?: string }
@@ -38,12 +43,12 @@ export type Extra = Record<string, unknown> & {
 export type Fila = [string, string, string, number?, (Sup | null)?, Extra?]
 
 /** Alcance de una hoja: por sede × marca, consolidado de sede, Canal Corporativo, gastos de línea o total sin sede. */
-export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea'
+export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos'
 export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[] }
 export interface FormatoDef {
-  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-004-S' | 'FU-006-L'
+  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L'
   nombre: string
-  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes'
+  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa'
   /** sedes donde existe el formato (por defecto todas) */
   sedes?: string[]
   hojas: HojaDef[]
@@ -196,7 +201,48 @@ const FU002: FormatoDef = {
   kpis: (h) => [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ron', 'money']],
 }
 
-export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU004S, FU006L]
+// ───────── FU-003 ─────────
+function filasTotal003(d?: Datos): Fila[] {
+  const A = d?.A ?? { areas: [], grupos: [] }
+  return [
+    ['', 'Resultado de los negocios', 'sec'],
+    ['ro', 'RO de los negocios · todas las sedes, Corporativo y Lubricantes', 's', undefined, null, { src: 'Resumen' }],
+    ['mkt', 'Marketing · gastos del área (FU-001-B)', 'c', undefined, null, { ind: 1, src: 'FU-001-B' }],
+    ['ro2', 'RO de la empresa', 's', undefined, null, { cls: 'mc' }],
+    ['', 'Estructura · áreas de backoffice', 'sec'],
+    ...(A.areas.length ? A.areas.map((a) => ['a@' + a.id, a.n, 'c', undefined, null, { ind: 1 }] as Fila) : [['est0', 'Aún no hay hojas de área guardadas', 'c', undefined, null, { ind: 1 }] as Fila]),
+    ['est', 'Total áreas de backoffice', 's', undefined, null, { cls: 'gop' }],
+    ['', 'Conceptos de empresa', 'sec'],
+    ['cfix', 'Provisión de existencias y tipo de cambio', 'c', undefined, null, { ind: 1 }],
+    ...A.grupos.map((g) => ['g_' + g.id, g.n, 'c', undefined, null, { ind: 1 }] as Fila),
+    ['con', 'Total conceptos e inversiones', 's', undefined, null, { cls: 'gop' }],
+    ['ron', 'Resultado operativo neto (RON)', 's', undefined, null, { cls: 'mc' }],
+    ['part', '(−) Participación de trabajadores · 8 %', 'c', undefined, null, { ind: 1, note: 'Solo si el RON del año es positivo' }],
+    ['ir', '(−) Impuesto a la renta · 29.5 % del saldo', 'c', undefined, null, { ind: 1, note: 'Sobre (RON − participación)' }],
+    ['rej', 'Resultado del ejercicio', 's', undefined, null, { cls: 'mc' }],
+  ]
+}
+const FU003: FormatoDef = {
+  id: 'FU-003', nombre: 'Estructura', linea: 'empresa',
+  hojas: [
+    { id: 'area', nombre: 'Por área', alcance: 'area', descripcion: 'Una hoja por cada área de backoffice. Personal sale siempre (de la tabla de personal de abajo); las demás agrupaciones y conceptos los arma el área con «Agregar agrupación» y «Agregar concepto». Montos del mes en US$: siempre restan.' },
+    { id: 'conceptos', nombre: 'Conceptos de empresa', alcance: 'conceptos', descripcion: 'Lo que no pertenece a un área: provisión por desvalorización de existencias, exposición al tipo de cambio (solo en la vista en soles) e inversiones de empresa, un proyecto por concepto. Solo administración.' },
+    { id: 'total', nombre: 'Total y RON', alcance: 'total', descripcion: 'Calculada: RO de la empresa (Resumen) menos las áreas de backoffice y los conceptos de empresa = RON; luego participación de trabajadores (8 %) e impuesto a la renta (29.5 % del saldo) = resultado del ejercicio. Solo a nivel empresa: no se reparte a sedes ni negocios.' },
+  ],
+  ejemplo: (h) => ejemplo003(h),
+  filas: (h, d) => h === 'total' ? filasTotal003(d) : filas003(h, d),
+  calcular: (h, d) => h === 'total' ? (d.C ?? []) : calcular003(h, d),
+  calculada: (h) => h === 'total',
+  tablaPersonal: (h) => h === 'area',
+  nivel: ([, , t]) => t === 's' ? 1 : 3,
+  pct: ([id], c) => c[id] / (c.ro2 || 1),
+  kpis: (h) => h === 'total'
+    ? [['RO de la empresa', 'ro2', 'money'], ['Estructura y conceptos', 'estc', 'money'], ['RON', 'ron', 'money'], ['Resultado del ejercicio', 'rej', 'money']]
+    : h === 'area' ? [['Headcount promedio', 'hc', 'int'], ['Personal', 'pers', 'money'], ['Total del área', 'total', 'money']]
+    : [['Provisión y tipo de cambio', 'cfix', 'money'], ['Total conceptos e inversiones', 'total', 'money']],
+}
+
+export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU006L]
 
 // ───────── Enlaces entre formatos ─────────
 const SUMA13 = (arrs: number[][]) => Array.from({ length: 13 }, (_, i) => arrs.reduce((a, x) => a + (x[i] || 0), 0))

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { useCatalogo } from '../lib/catalogo'
-import { calcularBase, type Pieza } from '../resumen/motor'
+import { calcularBase, agrupar, type Pieza, type Serie } from '../resumen/motor'
 import { cargarDatosResumen, type DatosResumen } from '../resumen/cargar'
 import './presupuesto.css'
 
@@ -72,7 +72,7 @@ function Multi<K extends string>({ id, titulo, todos, items, sel, onCambio, abie
   )
 }
 
-function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null; error: string }) {
+function PorSede({ datos, error, emp }: { datos: ReturnType<typeof armarDatos> | null; error: string; emp: { ron: Serie | null; rej: Serie | null } }) {
   const [fNeg, setFNeg] = useState<Neg[]>(() => leer('ppto-sis-fneg') as Neg[])
   const [fSede, setFSede] = useState<string[]>(() => leer('ppto-sis-fsede'))
   const [fMet, setFMet] = useState<Met[]>(() => leer('ppto-sis-fmet') as Met[])
@@ -98,6 +98,7 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
   const { D, sedes } = datos
   const okNeg = (n: Neg) => !fNeg.length || fNeg.includes(n), okSede = (s: string) => !fSede.length || fSede.includes(s)
   const mets = (Object.keys(MET) as Met[]).filter((m) => !fMet.length || fMet.includes(m))
+  const todos = !fNeg.length && !fSede.length
   const armar = (s: string) => {
     const negs = (Object.keys(NEG) as Neg[]).filter((n) => okNeg(n) && D[s]?.[n])
     const pend = sedes.includes(s) ? DE_SEDE.filter((n) => okNeg(n) && !D[s]?.[n]) : []
@@ -136,7 +137,11 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
       {cls === 'global' && mets.some((m) => m === 'ron' || m === 'rej') && (
         <div className="pp-neg pp-empresa" style={{ ['--c' as string]: '#1F1E1B' }}>
           <b>Empresa</b>
-          {(['ron', 'rej'] as Met[]).filter((m) => mets.includes(m)).map((m) => <div key={m} className="pp-kv"><i>{MET[m]}</i><span className="pv">Pendiente</span><em className="pp-pct pp-pp">%</em></div>)}
+          {(['ron', 'rej'] as Met[]).filter((m) => mets.includes(m)).map((m) => {
+            const v = m === 'ron' ? emp.ron : emp.rej
+            return v && todos ? <div key={m} className="pp-kv"><i>{MET[m]}</i><span className={v[12] < 0 ? 'n' : ''}>{fmt(v[12])}</span><em className={'pp-pct' + (v[12] < 0 ? ' n' : '')}>{pct(v[12], T.fact)}</em></div>
+              : <div key={m} className="pp-kv"><i>{MET[m]}</i><span className="pv">{v ? 'Solo empresa' : 'Pendiente'}</span><em className="pp-pct pp-pp">%</em></div>
+          })}
         </div>
       )}
     </article>
@@ -153,8 +158,10 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
           <div className="pp-kpi"><span>MB</span><b>{mill(T.mb)}</b><i><strong>{pct(T.mb, T.fact)}</strong> de la facturación</i></div>
           <div className="pp-kpi"><span>MC</span><b>{mill(T.mc)}</b><i><strong>{pct(T.mc, T.fact)}</strong> de la facturación</i></div>
           <div className="pp-kpi"><span>RO</span><b>{mill(T.ro)}</b><i><strong>{pct(T.ro, T.fact)}</strong> de la facturación</i></div>
-          <div className="pp-kpi pend"><span>RON</span><b>Pendiente</b><i>Gastos generales, provisiones e inversiones</i></div>
-          <div className="pp-kpi pend"><span>Resul. Ejercicio</span><b>Pendiente</b><i>RON − 8% participación − 29.5% IR</i></div>
+          {emp.ron && todos ? <div className="pp-kpi"><span>RON</span><b>{mill(emp.ron[12])}</b><i>Toda la empresa · después de estructura</i></div>
+            : <div className="pp-kpi pend"><span>RON</span><b>{emp.ron ? 'Solo empresa' : 'Pendiente'}</b><i>{emp.ron ? 'Quita los filtros para verlo' : 'Falta cargar FU-003 Estructura'}</i></div>}
+          {emp.rej && todos ? <div className="pp-kpi"><span>Resul. Ejercicio</span><b>{mill(emp.rej[12])}</b><i>Tras 8% participación y 29.5% IR</i></div>
+            : <div className="pp-kpi pend"><span>Resul. Ejercicio</span><b>{emp.rej ? 'Solo empresa' : 'Pendiente'}</b><i>RON − 8% participación − 29.5% IR</i></div>}
           {okNeg('unid') && uni > 0 && <div className="pp-kpi"><span>Vehículos nuevos</span><b>{fmt(uni)}</b><i>unidades en el año</i></div>}
         </div>
       </section>
@@ -166,7 +173,7 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
         </div>
       ) : <p className="pp-vacio">No hay datos para esta combinación: Seminuevos y Lubricantes no tienen sede. Cambia el negocio o la sede.</p>}
       <p className="pp-aviso"><b>Versión 1 del presupuesto</b> · Montos aproximados, aún pendientes de afinar gastos y costos.</p>
-      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. MB = margen final (MB3). <b>MC</b> = margen de contribución: no incluye los gastos comunes de la sede. <b>RO</b> = resultado operativo: MC menos los gastos de la sede. <b>RON</b> = RO menos gastos generales de la empresa, provisión por valorización de existencias, exposición al tipo de cambio (solo en la vista en soles) e inversiones por proyecto; se calcula solo para toda la empresa y está pendiente de carga. <b>Resultado del ejercicio</b> = RON menos 8% de participación de trabajadores y 29.5% de impuesto a la renta sobre el saldo (sin impuestos si el RON es negativo). % de MB, MC y RO sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo; no tiene gastos de sede, así que su RO es igual a su MC. Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
+      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. MB = margen final (MB3). <b>MC</b> = margen de contribución: no incluye los gastos comunes de la sede. <b>RO</b> = resultado operativo: MC menos los gastos de la sede. <b>RON</b> = RO de la empresa menos las áreas de backoffice, la provisión por valorización de existencias, la exposición al tipo de cambio (solo en la vista en soles) y las inversiones por proyecto (FU-003 Estructura); se calcula solo para toda la empresa, sin filtros. <b>Resultado del ejercicio</b> = RON menos 8% de participación de trabajadores y 29.5% de impuesto a la renta sobre el saldo (sin impuestos si el RON es negativo). % de MB, MC y RO sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo; no tiene gastos de sede, así que su RO es igual a su MC. Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
     </>
   )
 }
@@ -302,7 +309,10 @@ export default function Presupuesto() {
     cargarDatosResumen().then((d) => { if (vivo) setBase(d) }, (e: Error) => { if (vivo) setError(e.message) })
     return () => { vivo = false }
   }, [])
-  const datos = useMemo(() => base && cat ? armarDatos(calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, false).piezas) : null, [base, cat])
+  const b = useMemo(() => base && cat ? calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, false) : null, [base, cat])
+  const datos = useMemo(() => b ? armarDatos(b.piezas) : null, [b])
+  // RON y resultado del ejercicio: solo para toda la empresa (con FU-003 cargado)
+  const emp = useMemo(() => { const k = b ? agrupar(b, { sedes: [], marcas: [], negocios: [] }).kpi : null; return { ron: k?.ron ?? null, rej: k?.rej ?? null } }, [b])
 
   return (
     <div className="pp">
@@ -315,7 +325,7 @@ export default function Presupuesto() {
           </nav>
         </div>
       </header>
-      {pest === 'metodologia' ? <Metodologia /> : <PorSede datos={datos} error={error} />}
+      {pest === 'metodologia' ? <Metodologia /> : <PorSede datos={datos} error={error} emp={emp} />}
     </div>
   )
 }

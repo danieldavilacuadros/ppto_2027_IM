@@ -11,6 +11,10 @@ import { compute002 } from '../formatos/fu002.js'
 import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type HojaFila, type Puesto } from '../formatos/registro'
 import { filas001DesdeHistorico, promedioMensual } from '../formatos/historico'
 import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
+import Agrupaciones from '../components/Agrupaciones'
+import { cargarDatosResumen } from '../resumen/cargar'
+import { calcularBase, agrupar } from '../resumen/motor'
+import { impuestos } from '../formatos/fu003'
 
 const ANIO = 2027
 /** Supuestos fijos que se abren a edición solo en ciertas hojas: FU-001 · marca → sedes → claves de P */
@@ -24,7 +28,7 @@ const leerLS = (k: string) => { try { return localStorage.getItem(k) ?? '' } cat
 /** Une lo guardado con el ejemplo, para que no falte ninguna clave del motor. */
 function completar(base: Datos, guardado: Partial<Datos> | null): Datos {
   if (!guardado) return base
-  return { P: { ...base.P, ...(guardado.P ?? {}) }, M: { ...base.M, ...(guardado.M ?? {}) }, S: base.S, T: guardado.T ?? base.T }
+  return { P: { ...base.P, ...(guardado.P ?? {}) }, M: { ...base.M, ...(guardado.M ?? {}) }, S: base.S, T: guardado.T ?? base.T, G: guardado.G ?? base.G }
 }
 
 export default function Formatos() {
@@ -35,7 +39,13 @@ export default function Formatos() {
   const visibles = perm.listo ? FORMATOS.filter((f) => perm.tieneLinea(f.linea)) : FORMATOS
   const fmt: FormatoDef = visibles.find((f) => f.id === fmtId) ?? visibles[0] ?? FORMATOS[0]
   const [hojaId, setHojaId] = useState('marca')
-  const hoja = fmt.hojas.find((h) => h.id === hojaId) ?? fmt.hojas[0]
+  // FU-003: áreas de backoffice (hojas de la línea «empresa», se crean en Configuración › Áreas)
+  const areasTodas = cat?.lineas.find((l) => l.id === 'empresa')?.extras ?? []
+  const areasVis = perm.listo ? areasTodas.filter(([k]) => perm.ver('empresa', '*', k)) : []
+  const hojasVis = fmt.id !== 'FU-003' ? fmt.hojas : fmt.hojas.filter((h) => h.alcance === 'area' ? areasVis.length > 0 : perm.ver('empresa', '*', h.alcance))
+  const hoja = hojasVis.find((h) => h.id === hojaId) ?? hojasVis[0] ?? fmt.hojas[0]
+  const [area, setArea] = useState(() => leerLS('ppto-area'))
+  const areaOk = areasVis.some(([k]) => k === area) ? area : areasVis[0]?.[0] ?? ''
   const [sede, setSede] = useState(() => leerLS('ppto-sede'))
   const [marca, setMarca] = useState(() => leerLS('ppto-marca'))
   const [nivel, setNivel] = useState<'1' | '2' | '3'>('3')
@@ -51,16 +61,17 @@ export default function Formatos() {
       const marcasPor = (s: string) => perm.marcasDeSede(s, cat.marcas).filter((m) => perm.ver(L, s, m))
       return { sedes, marcasPor }
     }
+    if (hoja.alcance === 'area') return { sedes: areasVis.length ? ['*'] : [], marcasPor: () => [] as string[] }
     if (hoja.alcance === 'sede') return { sedes: cat.sedes.filter((s) => (!fmt.sedes || fmt.sedes.includes(s)) && (!hoja.sedes || hoja.sedes.includes(s)) && perm.ver(L, s, '*')), marcasPor: () => [] as string[] }
     return { sedes: perm.ver(L, '*', hoja.alcance) ? ['*'] : [], marcasPor: () => [] as string[] }
-  }, [cat, perm, fmt, hoja])
+  }, [cat, perm, fmt, hoja, areasVis.length])
 
   const sedeOk = opciones?.sedes.includes(sede) ? sede : opciones?.sedes[0] ?? ''
   const marcas = opciones && sedeOk ? opciones.marcasPor(sedeOk) : []
   const marcaOk = hoja.alcance === 'marca' ? (marcas.includes(marca) ? marca : marcas[0] ?? '') : ''
-  const alcance = hoja.alcance === 'marca' ? marcaOk : hoja.alcance === 'sede' ? '*' : hoja.alcance
+  const alcance = hoja.alcance === 'marca' ? marcaOk : hoja.alcance === 'sede' ? '*' : hoja.alcance === 'area' ? areaOk : hoja.alcance
   const sedeClave = hoja.alcance === 'marca' || hoja.alcance === 'sede' ? sedeOk : '*'
-  const hayHoja = !!sedeOk && (hoja.alcance !== 'marca' || !!marcaOk)
+  const hayHoja = !!sedeOk && (hoja.alcance !== 'marca' || !!marcaOk) && (hoja.alcance !== 'area' || !!areaOk)
   const calculada = !!fmt.calculada?.(hoja.id)
   const puedeEditar = hayHoja && !calculada && perm.editar(fmt.linea, sedeClave, alcance)
   const podriaEditar = hayHoja && !calculada && perm.podriaEditar(fmt.linea, sedeClave, alcance)
@@ -92,7 +103,7 @@ export default function Formatos() {
   const cargar = useCallback(async () => {
     claveRef.current = clave
     setDatos(null); setEnlazado({}); setNota(''); setHist(null); setFuentes(null)
-    if (!sedeOk || (hoja.alcance === 'marca' && !marcaOk)) return
+    if (!sedeOk || (hoja.alcance === 'marca' && !marcaOk) || (hoja.alcance === 'area' && !areaOk)) return
     const { data } = await sb().from('hojas').select('datos')
       .match({ formato: fmt.id, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO }).maybeSingle()
     const base = fmt.ejemplo(hoja.id)
@@ -282,6 +293,33 @@ export default function Formatos() {
         enl = { refU: doce((i) => cs.reduce((t, c) => t + (Number(c[i].pasos) || 0), 0)), refIng: doce((i) => cs.reduce((t, c) => t + (Number(c[i].fact) || 0), 0)) }
         nt = cs.length ? `Referencia: ${cs.length} hoja${cs.length === 1 ? '' : 's'} de Posventa (FU-002) de esta sede y marca` : 'Referencia: esta marca no tiene hojas de Posventa (FU-002) en la sede'
       }
+    } else if (fmt.id === 'FU-003' && hoja.id === 'total' && cat) {
+      // RO de la empresa (motor del Resumen) − áreas de backoffice − conceptos de empresa = RON → participación e IR
+      const base = await cargarDatosResumen()
+      const b = calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, ife)
+      const r = agrupar(b, { sedes: [], marcas: [], negocios: [] })
+      const nodo = (id: string) => r.negocios.find((n) => n.id === id)?.util ?? Array(13).fill(0)
+      const ro = nodo('contrib'), mkt = nodo('mkt'), est = b.est
+      const nombres = new Map(areasTodas)
+      const grupos = ((base.hojas.find((x) => x.formato === 'FU-003' && x.hoja === 'conceptos')?.datos?.G ?? []) as { id: string; n: string }[])
+      const ron = Array.from({ length: 13 }, (_, i) => ro[i] + mkt[i] + est.total[i])
+      const imp = impuestos(ron)
+      d.A = { areas: est.areas.map((a) => ({ id: a.id, n: nombres.get(a.id) ?? a.id })), grupos: grupos.map((g) => ({ id: g.id, n: g.n })) }
+      d.C = Array.from({ length: 14 }, (_, i) => {
+        if (i === 13) return {} as Col
+        const c: Col = { ro: ro[i], mkt: mkt[i], ro2: ro[i] + mkt[i] }
+        let sa = 0
+        est.areas.forEach((a) => { c['a@' + a.id] = a.total[i]; sa += a.total[i] })
+        c.est = sa
+        const cc = est.conceptos?.[i] ?? {}
+        c.cfix = Number(cc.cfix) || 0
+        grupos.forEach((g) => { c['g_' + g.id] = Number(cc['g_' + g.id]) || 0 })
+        c.con = Number(cc.total) || 0
+        c.estc = c.est + c.con
+        c.ron = ron[i]; c.part = imp.part[i]; c.ir = imp.ir[i]; c.rej = imp.rej[i]
+        return c
+      })
+      nt = est.hay ? `Áreas guardadas: ${est.areas.length}${est.conceptos ? ' · conceptos de empresa guardados' : ' · sin conceptos de empresa guardados'} · IF&E ${ife ? 'integrado' : 'independiente'}` : 'Aún no hay hojas de FU-003 guardadas: el RON es igual al RO de la empresa'
     } else if (fmt.id === 'FU-001-B' && hoja.id === 'total') {
       const { data: hs } = await sb().from('hojas').select('datos').match({ formato: 'FU-001-B', hoja: 'marca', anio: ANIO })
       if (hs && hs.length) { d.S = sumaMarcasB(hs.map((h) => completar(FORMATOS[2].ejemplo('marca'), h.datos as Partial<Datos>))); nt = `Marketing de marcas: suma de ${hs.length} hoja${hs.length === 1 ? '' : 's'} guardada${hs.length === 1 ? '' : 's'}` }
@@ -290,7 +328,7 @@ export default function Formatos() {
     if (claveRef.current !== clave) return
     setDatos(d); setDatosDe(clave); setEnlazado(enl); setNota(nt); setHist(hs26); setFuentes(fuentesCarga)
     setEstado(data ? 'guardado' : 'ejemplo')
-  }, [clave, fmt, hoja, sedeOk, marcaOk, sedeClave, alcance, ife, cat])
+  }, [clave, fmt, hoja, sedeOk, marcaOk, sedeClave, alcance, ife, cat, areaOk])
 
   useEffect(() => { void cargar() }, [cargar])
 
@@ -305,7 +343,7 @@ export default function Formatos() {
     timer.current = window.setTimeout(async () => {
       setEstado('guardando')
       const { error } = await sb().from('hojas').upsert({
-        formato: fmt.id, linea: fmt.linea, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO, datos: { P: d.P, M: d.M, ...(d.T ? { T: d.T } : {}) },
+        formato: fmt.id, linea: fmt.linea, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO, datos: { P: d.P, M: d.M, ...(d.T ? { T: d.T } : {}), ...(d.G ? { G: d.G } : {}) },
       }, { onConflict: 'formato,hoja,sede,alcance,anio' })
       if (claveRef.current === k) setEstado(error ? 'error' : 'guardado')
     }, 700)
@@ -360,9 +398,9 @@ export default function Formatos() {
 
       <div className="ptool">
         <VerComoSelector />
-        {fmt.hojas.length > 1 && (
+        {hojasVis.length > 1 && (
           <div className="ctx"><span>Hoja</span>
-            <div className="seg lin">{fmt.hojas.map((h) => (
+            <div className="seg lin">{hojasVis.map((h) => (
               <span key={h.id}><input type="radio" id={'h-' + h.id} name="hoja" checked={h.id === hoja.id} onChange={() => setHojaId(h.id)} />
                 <label htmlFor={'h-' + h.id}>{h.nombre}</label></span>))}</div>
           </div>
@@ -371,6 +409,13 @@ export default function Formatos() {
           <label className="ctx">Sede
             <select className="cin borde" value={sedeOk} onChange={(e) => { setSede(e.target.value); recordar('ppto-sede', e.target.value) }}>
               {opciones.sedes.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </label>
+        )}
+        {hoja.alcance === 'area' && areasVis.length > 0 && (
+          <label className="ctx">Área
+            <select className="cin borde" value={areaOk} onChange={(e) => { setArea(e.target.value); recordar('ppto-area', e.target.value) }}>
+              {areasVis.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
           </label>
         )}
@@ -431,7 +476,12 @@ export default function Formatos() {
             const M = { ...d.M }; Object.keys(enlaces).forEach((k) => { M[k] = datos.M[k] })
             cambiar({ ...d, M })
           }} />
-          {conTabla && <TablaPersonal tipo={hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : 'sede'} filas={(conEnlaces!.T ?? []) as Puesto[]}
+          {fmt.id === 'FU-003' && hoja.id !== 'total' && <Agrupaciones grupos={conEnlaces!.G ?? []} editable={puedeEditar}
+            proyectos={hoja.id === 'conceptos'} onCambio={(G, quitar) => {
+              const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
+              cambiar({ ...datos, G, M })
+            }} />}
+          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : 'sede'} filas={(conEnlaces!.T ?? []) as Puesto[]}
             marcas={(conEnlaces!.V ?? []).map((v) => v.marca)} tc={conEnlaces!.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
             onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}
           <p className="muted small">El número gris al lado de cada rubro es su fila en el Excel. {hist

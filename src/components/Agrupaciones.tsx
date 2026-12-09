@@ -1,0 +1,64 @@
+import { useState, type KeyboardEvent } from 'react'
+
+export interface Grupo { id: string; n: string; c: { id: string; n: string }[] }
+
+interface Props {
+  grupos: Grupo[]
+  editable: boolean
+  /** hoja de conceptos de empresa: los conceptos de «Inversiones» son proyectos */
+  proyectos?: boolean
+  /** nuevas agrupaciones y las claves de conceptos borrados (para quitar sus montos) */
+  onCambio: (grupos: Grupo[], quitar: string[]) => void
+}
+
+const nuevoId = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+const enter = (e: KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()
+
+/** FU-003: agrupaciones y conceptos que arma cada área. Los montos se llenan en la hoja, en las filas amarillas. */
+export default function Agrupaciones({ grupos, editable, proyectos, onCambio }: Props) {
+  const [borrar, setBorrar] = useState('')
+  const set = (gs: Grupo[], quitar: string[] = []) => { setBorrar(''); onCambio(gs, quitar) }
+  const renG = (gi: number, n: string) => set(grupos.map((g, i) => (i === gi ? { ...g, n } : g)))
+  const renC = (gi: number, ci: number, n: string) => set(grupos.map((g, i) => (i === gi ? { ...g, c: g.c.map((c, j) => (j === ci ? { ...c, n } : c)) } : g)))
+  const addC = (gi: number) => set(grupos.map((g, i) => (i === gi ? { ...g, c: [...g.c, { id: nuevoId('c_'), n: proyectos && g.id === 'inv' ? 'Nuevo proyecto' : 'Nuevo concepto' }] } : g)))
+  const delC = (gi: number, ci: number) => set(grupos.map((g, i) => (i === gi ? { ...g, c: g.c.filter((_, j) => j !== ci) } : g)), [grupos[gi].c[ci].id])
+  const delG = (gi: number) => set(grupos.filter((_, i) => i !== gi), grupos[gi].c.map((c) => c.id))
+  const addG = () => set([...grupos, { id: nuevoId('g_'), n: 'Nueva agrupación', c: [] }])
+  // borrar pide un segundo clic
+  const boton = (clave: string, txt: string, accion: () => void, lab: string) => (
+    <button type="button" className={'agr-del' + (borrar === clave ? ' armado' : '')} aria-label={lab}
+      onClick={() => (borrar === clave ? accion() : setBorrar(clave))}>{borrar === clave ? '¿Seguro? ' + txt : txt}</button>
+  )
+
+  return (
+    <div className="card stack agr">
+      <div>
+        <h3>{proyectos ? 'Inversiones y otros conceptos' : 'Agrupaciones y conceptos del área'}</h3>
+        <p className="muted small">{proyectos
+          ? 'Cada proyecto de inversión es un concepto de «Inversiones de empresa»: ponle el nombre del proyecto y llena su monto de cada mes en la hoja de arriba. Puedes crear otras agrupaciones si hace falta.'
+          : 'Personal sale siempre (de la tabla de personal). Aquí creas las demás agrupaciones del área (por ejemplo, «Mantenimiento de sistemas») y sus conceptos (DMS, SAP…). Los montos de cada mes se llenan en la hoja de arriba, en las filas amarillas.'}</p>
+      </div>
+      {!grupos.length && <p className="muted small">Todavía no hay agrupaciones{editable ? ': usa «Agregar agrupación».' : '.'}</p>}
+      {grupos.map((g, gi) => (
+        <div key={g.id} className="agr-g">
+          <div className="agr-gh">
+            <input className="inp txt" key={'g' + g.id + g.n} defaultValue={g.n} disabled={!editable} aria-label="Nombre de la agrupación"
+              onBlur={(e) => e.target.value.trim() && e.target.value !== g.n && renG(gi, e.target.value.trim())} onKeyDown={enter} />
+            {editable && boton('g' + g.id, 'Eliminar agrupación', () => delG(gi), `Eliminar la agrupación ${g.n} con sus conceptos`)}
+          </div>
+          <ul className="agr-c">
+            {g.c.map((c, ci) => (
+              <li key={c.id}>
+                <input className="inp txt" key={'c' + c.id + c.n} defaultValue={c.n} disabled={!editable} aria-label={`Nombre del concepto en ${g.n}`}
+                  onBlur={(e) => e.target.value.trim() && e.target.value !== c.n && renC(gi, ci, e.target.value.trim())} onKeyDown={enter} />
+                {editable && boton('c' + c.id, '×', () => delC(gi, ci), `Eliminar el concepto ${c.n}`)}
+              </li>
+            ))}
+            {editable && <li><button type="button" className="btn sm" onClick={() => addC(gi)}>+ Agregar {proyectos && g.id === 'inv' ? 'proyecto' : 'concepto'}</button></li>}
+          </ul>
+        </div>
+      ))}
+      {editable && <div><button type="button" className="btn sm" onClick={addG}>+ Agregar agrupación</button></div>}
+    </div>
+  )
+}
