@@ -73,7 +73,11 @@ export default function Formatos() {
   const sedeClave = hoja.alcance === 'marca' || hoja.alcance === 'sede' ? sedeOk : '*'
   const hayHoja = !!sedeOk && (hoja.alcance !== 'marca' || !!marcaOk) && (hoja.alcance !== 'area' || !!areaOk)
   const calculada = !!fmt.calculada?.(hoja.id)
-  const puedeEditar = hayHoja && !calculada && perm.editar(fmt.linea, sedeClave, alcance)
+  // versión final: la hoja queda bloqueada hasta que administración la reabra
+  const [fin, setFin] = useState<{ en: string } | null>(null)
+  const [confFin, setConfFin] = useState(false)
+  const puedeFinalizar = hayHoja && !calculada && perm.editar(fmt.linea, sedeClave, alcance)
+  const puedeEditar = puedeFinalizar && !fin
   const podriaEditar = hayHoja && !calculada && perm.podriaEditar(fmt.linea, sedeClave, alcance)
 
   // ── check IF&E
@@ -114,7 +118,8 @@ export default function Formatos() {
     claveRef.current = clave
     setDatos(null); setEnlazado({}); setNota(''); setHist(null); setFuentes(null)
     if (!sedeOk || (hoja.alcance === 'marca' && !marcaOk) || (hoja.alcance === 'area' && !areaOk)) return
-    const { data } = await sb().from('hojas').select('datos')
+    setFin(null); setConfFin(false)
+    const { data } = await sb().from('hojas').select('datos, finalizado, finalizado_en')
       .match({ formato: fmt.id, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO }).maybeSingle()
     const base = fmt.ejemplo(hoja.id)
     const d = completar(base, (data?.datos as Partial<Datos>) ?? null)
@@ -338,6 +343,7 @@ export default function Formatos() {
     if (claveRef.current !== clave) return
     setDatos(d); setDatosDe(clave); setEnlazado(enl); setNota(nt); setHist(hs26); setFuentes(fuentesCarga)
     setEstado(data ? 'guardado' : 'ejemplo')
+    setFin(data?.finalizado ? { en: (data.finalizado_en as string) ?? '' } : null)
   }, [clave, fmt, hoja, sedeOk, marcaOk, sedeClave, alcance, ife, cat, areaOk])
 
   useEffect(() => { void cargar() }, [cargar])
@@ -358,6 +364,29 @@ export default function Formatos() {
       if (claveRef.current === k) setEstado(error ? 'error' : 'guardado')
     }, 700)
   }
+
+  /** Versión final: guarda la hoja tal como está y la bloquea (el log lo registra la base de datos). */
+  async function finalizar() {
+    if (!datos || !puedeFinalizar) return
+    if (!confFin) { setConfFin(true); window.setTimeout(() => setConfFin(false), 5000); return }
+    window.clearTimeout(timer.current)
+    setEstado('guardando')
+    const d = datos
+    const { data: r, error } = await sb().from('hojas').upsert({
+      formato: fmt.id, linea: fmt.linea, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO, finalizado: true,
+      datos: { P: d.P, M: d.M, ...(d.T ? { T: d.T } : {}), ...(d.G ? { G: d.G } : {}) },
+    }, { onConflict: 'formato,hoja,sede,alcance,anio' }).select('finalizado_en').maybeSingle()
+    setConfFin(false)
+    if (error) { setEstado('error'); return }
+    setEstado('guardado'); setFin({ en: (r?.finalizado_en as string) ?? new Date().toISOString() })
+  }
+  /** Solo administración: reabre la hoja para que el responsable vuelva a editarla. */
+  async function reabrir() {
+    const { error } = await sb().from('hojas').update({ finalizado: false })
+      .match({ formato: fmt.id, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO })
+    if (!error) setFin(null)
+  }
+  const fechaFin = fin?.en ? new Date(fin.en).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
 
   const enlaces = useMemo(() => {
     if (!fuentes || !datos) return enlazado
@@ -477,7 +506,11 @@ export default function Formatos() {
             {calculada ? <span className="estado guardado">Calculada: no se llena, suma lo que ya está en las otras hojas</span> :
             <span className={'estado ' + (perm.previa ? (podriaEditar ? 'guardado' : '') : estado)}>{perm.previa
               ? `Vista de ${perm.verComo?.nombre || 'usuario'}: ${podriaEditar ? 'podría llenar esta hoja' : 'solo vería esta hoja'}`
-              : puedeEditar ? ESTADO[estado] : 'Solo lectura: puedes ver esta hoja, pero no editarla'}</span>}
+              : fin ? `Versión final · ${fechaFin}` : puedeEditar ? ESTADO[estado] : 'Solo lectura: puedes ver esta hoja, pero no editarla'}</span>}
+            {!calculada && !perm.previa && fin && <span className="vfin-bloq">🔒 Bloqueada: {perm.esAdmin ? 'puedes reabrirla para que el responsable la edite' : 'para modificarla, pide a administración que la reabra'}</span>}
+            {!calculada && !perm.previa && fin && perm.esAdmin && <button type="button" className="btn-agregar sec" onClick={() => void reabrir()}>Reabrir hoja</button>}
+            {!calculada && !perm.previa && !fin && puedeFinalizar && <button type="button" className={'btn-vfin' + (confFin ? ' armado' : '')} onClick={() => void finalizar()}
+              title="Guarda esta hoja como versión final y la bloquea hasta que administración la reabra">{confFin ? '¿Confirmas? Ya no podrás editarla' : '✓ Versión final'}</button>}
             {tieneAcumulado && (
               <div className="seg lvl" role="radiogroup" aria-label="Vista">
                 {([['mensual', 'Mensual'], ['acumulado', 'Acumulado']] as const).map(([v, n]) => (
