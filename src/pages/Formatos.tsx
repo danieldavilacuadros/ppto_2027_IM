@@ -401,7 +401,7 @@ export default function Formatos() {
   }
 
   return (
-    <section className="stack">
+    <section className="stack fmt">
       <div className="head">
         <div>
           <h1>Formatos</h1>

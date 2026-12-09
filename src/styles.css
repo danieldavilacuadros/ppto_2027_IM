@@ -433,3 +433,38 @@ tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);co
 .kpi.res b{color:var(--oro-claro);font-size:30px;line-height:1.1}
 .kpi.mc{border-color:var(--line)}.kpi.mc b{color:var(--ink)}
 .moneda b{font-family:var(--sans)}
+
+/* ───────── Formatos con el estilo de PPTO 2027 (09/12): banda grafito, franja dorada de totales y secciones marcadas ───────── */
+.fmt{--oro-c:#FBEFD6}
+/* contexto (ver como, hoja, sede, marca, check IF&E) en banda grafito */
+.fmt .ptool{background:var(--grafito);border-radius:12px;padding:14px 16px;background-image:radial-gradient(900px 240px at 85% -40%,rgba(221,166,64,.18),transparent 70%)}
+.fmt .ptool .ctx{color:var(--grafito-muted)}
+.fmt .ptool .ctx small,.fmt .ptool .ctx a{color:var(--grafito-txt)}
+.fmt .ptool .cin.borde{background:var(--grafito-2);border-color:var(--grafito-linea);color:#fff}
+.fmt .ptool .cin.borde:hover{border-color:var(--oro)}
+.fmt .ptool .cin option{background:#fff;color:var(--ink)}
+.fmt .ptool .seg{background:var(--grafito-2);border-color:var(--grafito-linea)}
+.fmt .ptool .seg label{color:var(--grafito-txt)}
+.fmt .ptool .seg input:checked + label{background:var(--oro);color:var(--oro-boton-txt)}
+/* indicadores dentro de una franja dorada clara, como el total de PPTO 2027 */
+.fmt .kpis{background:var(--oro-c);border:1px solid var(--oro);border-radius:12px;padding:12px}
+.fmt .kpi{border-color:var(--oro-linea)}
+/* la tabla: marco grafito, encabezado oscuro (aquí empieza) y cierre grueso (aquí termina) */
+.fmt .sheet-wrap{border:1.5px solid var(--grafito);border-radius:12px}
+.fmt .sheet thead th,.fmt .sheet thead .c-rub{background:var(--grafito);color:var(--grafito-txt);border-bottom:3px solid var(--oro)}
+.fmt .sheet thead th.c-yr{background:var(--grafito-2);color:var(--oro-claro)}
+.fmt .sheet thead small{color:var(--grafito-muted)}
+/* secciones: banda propia con marcador dorado, bien separada de la anterior */
+.fmt tr.sec td,.fmt tr.sec td.c-rub{background:#EFEAE0;color:var(--ink);font-size:13px;font-weight:800;padding:10px 10px 8px;border-top:2px solid var(--grafito);border-bottom:1px solid var(--gris-2)}
+.fmt tr.sec td.c-rub::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--oro);margin-right:8px;vertical-align:1px}
+.fmt tbody tr.sec:first-child td{border-top:0}
+/* escalones (MB 1, MB 2, MB 3, gastos) en dorado claro, como las tarjetas de PPTO 2027 */
+.fmt tr.sub td,.fmt tr.sub td.c-rub,.fmt tr.sub + tr.pct td,.fmt tr.sub + tr.pct td.c-rub,.fmt tr.sub.gop td,.fmt tr.sub.gop td.c-rub,.fmt tr.sub.gop + tr.pct td,.fmt tr.sub.gop + tr.pct td.c-rub{background:var(--oro-c);border-top:1.5px solid var(--oro)}
+.fmt tr.sub + tr.pct td,.fmt tr.sub + tr.pct td.c-rub,.fmt tr.sub.gop + tr.pct td,.fmt tr.sub.gop + tr.pct td.c-rub{border-top:0;border-bottom:1.5px solid var(--oro)}
+.fmt .sheet tr.sub td.c-yr,.fmt .sheet tr.sub + tr.pct td.c-yr,.fmt .sheet tr.sub.gop td.c-yr,.fmt .sheet tr.sub.gop + tr.pct td.c-yr{background:#F6E3BC}
+/* resultado: grafito con borde dorado; es la última fila y cierra la tabla */
+.fmt tr.sub.mc td,.fmt tr.sub.mc td.c-rub{background:var(--grafito);border-top:3px solid var(--oro)}
+.fmt .sheet tr.sub.mc td.c-yr{background:var(--grafito-2)}
+.fmt tr.sub.mc + tr.pct td{border-bottom:0}
+/* grupos (fletes, equipamiento, marketing…) un poco más marcados */
+.fmt tr.grp td,.fmt tr.grp td.c-rub{background:#FAF7EF;font-weight:700}
