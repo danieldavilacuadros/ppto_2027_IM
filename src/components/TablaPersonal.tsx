@@ -61,7 +61,7 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
           <input className="inp" key={'tc' + tc} defaultValue={tc} inputMode="decimal" disabled={!editable} aria-label="Tipo de cambio"
             onBlur={(e) => onTc(leer(e.target.value) || 3.4)} onKeyDown={enter} />
         </label>
-        {editable && <button className="btn sm" type="button" onClick={() => onCambio([...filas, nuevo])}>+ Agregar puesto</button>}
+        {editable && <button className="btn-agregar" type="button" onClick={() => onCambio([...filas, nuevo])}>+ Agregar puesto</button>}
       </div>
       <div className="sheet-wrap">
         <table className="sheet tpers-t">

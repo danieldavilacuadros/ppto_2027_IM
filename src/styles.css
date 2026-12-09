@@ -468,3 +468,11 @@ tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);co
 .fmt tr.sub.mc + tr.pct td{border-bottom:0}
 /* grupos (fletes, equipamiento, marketing…) un poco más marcados */
 .fmt tr.grp td,.fmt tr.grp td.c-rub{background:#FAF7EF;font-weight:700}
+
+/* botones para agregar (puestos, agrupaciones, conceptos): dorados y visibles */
+.btn-agregar{font:inherit;font-size:13.5px;font-weight:800;color:var(--oro-boton-txt);background:var(--oro);border:0;border-radius:8px;padding:9px 16px;cursor:pointer;box-shadow:0 2px 0 #A9791F;white-space:nowrap}
+.btn-agregar:hover{background:#E6B04C}
+.btn-agregar:active{transform:translateY(1px);box-shadow:0 1px 0 #A9791F}
+.btn-agregar:focus-visible{outline:2px solid var(--grafito);outline-offset:2px}
+.btn-agregar.sec{background:var(--card);color:var(--oro-texto);box-shadow:inset 0 0 0 1.5px var(--oro);padding:6px 12px;font-size:12.5px}
+.btn-agregar.sec:hover{background:#FBEFD6}

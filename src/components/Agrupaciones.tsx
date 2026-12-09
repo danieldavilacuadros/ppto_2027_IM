@@ -54,11 +54,11 @@ export default function Agrupaciones({ grupos, editable, proyectos, onCambio }: 
                 {editable && boton('c' + c.id, '×', () => delC(gi, ci), `Eliminar el concepto ${c.n}`)}
               </li>
             ))}
-            {editable && <li><button type="button" className="btn sm" onClick={() => addC(gi)}>+ Agregar {proyectos && g.id === 'inv' ? 'proyecto' : 'concepto'}</button></li>}
+            {editable && <li><button type="button" className="btn-agregar sec" onClick={() => addC(gi)}>+ Agregar {proyectos && g.id === 'inv' ? 'proyecto' : 'concepto'}</button></li>}
           </ul>
         </div>
       ))}
-      {editable && <div><button type="button" className="btn sm" onClick={addG}>+ Agregar agrupación</button></div>}
+      {editable && <div><button type="button" className="btn-agregar" onClick={addG}>+ Agregar agrupación</button></div>}
     </div>
   )
 }
