@@ -9,13 +9,14 @@ import Ayuda from './pages/Ayuda'
 import Cuenta from './pages/Cuenta'
 // import Resumen from './pages/Resumen'  // Resumen anterior, deshabilitado de momento
 import Presupuesto from './pages/Presupuesto'
+import Ratios from './pages/Ratios'
 import { VerComoAviso } from './components/VerComo'
 
 export default function App() {
   const { cargando, session, perfil, esAdmin, salir } = useSesion()
   // Formatos usa todo el ancho de la pantalla para que la hoja muestre más meses
   const ruta = useLocation().pathname
-  const ancho = ruta.startsWith('/formatos') || ruta.startsWith('/resumen') || ruta.startsWith('/ppto')
+  const ancho = ruta.startsWith('/formatos') || ruta.startsWith('/resumen') || ruta.startsWith('/ppto') || ruta.startsWith('/ratios')
 
   if (!supabase) return <SinConfiguracion />
   if (cargando) return <div className="centro"><p className="muted">Cargando…</p></div>
@@ -53,6 +54,7 @@ export default function App() {
         <nav className="tabs" aria-label="Secciones">
           <NavLink to="/" end>Inicio</NavLink>
           <NavLink to="/ppto">Resumen</NavLink>
+          <NavLink to="/ratios">Ratios</NavLink>
           <NavLink to="/formatos">Carga PPTO 2027</NavLink>
           <NavLink to="/ayuda">Manual de uso</NavLink>
           {esAdmin && <NavLink to="/configuracion">Configuración</NavLink>}
@@ -70,6 +72,7 @@ export default function App() {
           {/* el Resumen anterior queda deshabilitado de momento (se conserva el código) */}
           <Route path="/resumen" element={<Navigate to="/ppto" replace />} />
           <Route path="/ppto" element={<Presupuesto />} />
+          <Route path="/ratios" element={<Ratios />} />
           <Route path="/ayuda" element={<Ayuda />} />
           <Route path="/cuenta" element={<Cuenta />} />
           <Route path="/configuracion/*" element={esAdmin ? <Configuracion /> : <Navigate to="/" replace />} />

@@ -506,3 +506,20 @@ tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);co
 .mi-av-num span{display:block;font-size:12.5px;color:var(--muted)}
 .mi-av-barra{display:block;height:10px;border-radius:99px;background:linear-gradient(90deg,var(--emp) var(--p),var(--oro) var(--p) var(--q),var(--gris-1) var(--q))}
 .av-chk.no{color:var(--muted)}
+
+/* Ratios: tabla anual comparativa */
+.rt-t{min-width:0;width:auto}
+.rt-t th:not(.c-rub),.rt-t td:not(.c-rub){min-width:104px}
+.rt-t .c-rub{min-width:300px;max-width:300px}
+.rt-t thead th small{font-weight:500;font-size:11px}
+.rt-t .rt-hija{background:#FBF8F1}
+.fmt .rt-t thead th.rt-hija{background:var(--grafito-2);color:var(--oroc,#F2D188)}
+.rt-exp{all:unset;cursor:pointer;font-weight:700;color:inherit;border-radius:5px;padding:2px 4px}
+.rt-exp:hover,.rt-exp:focus-visible{background:rgba(255,255,255,.12)}
+.rt-exp:focus-visible{outline:2px solid var(--oro)}
+.rt-t td.rt-b1{background:#EAF5EE!important}.rt-t td.rt-b2{background:#D2EBDB!important;color:#155B36}
+.rt-t td.rt-m1{background:#FBEDEB!important}.rt-t td.rt-m2{background:#F6D7D3!important;color:#8E2219}
+.rt-sem{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.rt-ley{display:inline-flex;align-items:center;gap:5px;font-weight:500;color:var(--muted)}
+.rt-ley i{display:inline-block;width:14px;height:10px;border-radius:3px}
+.rt-ley i.rt-b2{background:#D2EBDB}.rt-ley i.rt-m2{background:#F6D7D3}

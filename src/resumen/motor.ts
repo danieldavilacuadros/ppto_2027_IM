@@ -64,7 +64,9 @@ export interface Pieza {
   /** gastos de la sede que le tocan (reparto por facturación) */
   gs?: Serie
 }
-export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean; est: Estructura }
+export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean; est: Estructura
+  /** columnas de FU-001 de cada sede × marca (12 meses, año, histórico), para Ratios */
+  u001: { sede: string; marca: string; cols: Col[] }[] }
 export interface Filtro { sedes: string[]; marcas: string[]; negocios: string[] }
 
 /** Calcula todas las piezas con los motores de los formatos (lo pesado; se hace una vez por modo de IF&E). */
@@ -234,7 +236,8 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area })
   const marcas = [...new Set(porSede.flatMap((x) => x.marcas.map((m) => m.marca)))].sort((a, b) => om(a) - om(b))
   const est = estructura(hojas.filter((x) => x.formato === 'FU-003') as { hoja: string; alcance: string; datos: Partial<Datos> | null }[])
-  return { piezas, avisos, sedes, marcas, ife, est }
+  const u001 = porSede.flatMap((x) => x.marcas.map((m) => ({ sede: x.sede, marca: m.marca, cols: m.u })))
+  return { piezas, avisos, sedes, marcas, ife, est, u001 }
 }
 
 export const NEGOCIOS: Record<string, string> = { unidades: 'Unidades', ife: 'IF&E', posv: 'Posventa', semi: 'Seminuevos', lub: 'Lubricantes', corp: 'Canal Corporativo' }
