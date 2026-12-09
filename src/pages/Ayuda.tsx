@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { usePermisos } from '../lib/permisos'
 
 /** Manual del jefe comercial: cómo entrar, llenar FU-001 y entender de dónde sale cada número. */
 
@@ -28,7 +29,7 @@ function Seccion({ id, n, titulo, children }: { id: string; n: number; titulo: s
 const Tip = ({ children }: { children: ReactNode }) => <p className="ay-nota tip"><b>Tip</b><span>{children}</span></p>
 const Ojo = ({ children }: { children: ReactNode }) => <p className="ay-nota ojo"><b>Ojo</b><span>{children}</span></p>
 
-export default function Ayuda() {
+function AyudaComercial() {
   return (
     <div className="ayuda stack">
       <header className="ay-hero">
@@ -364,5 +365,153 @@ function Diagrama() {
       {lbl(488, 276, 'marketing, filas 55 y 56')}
       {lbl(388, 420, 'tu resultado')}
     </svg>
+  )
+}
+
+// ───────────────────────── Manual de las áreas de backoffice (FU-003) ─────────────────────────
+const SECC003 = [
+  ['b-que', 'Qué te toca'],
+  ['b-entrar', 'Cómo entrar'],
+  ['b-hoja', 'Tu hoja'],
+  ['b-personal', 'Paso 1 · Personal'],
+  ['b-agr', 'Paso 2 · Agrupaciones'],
+  ['b-montos', 'Paso 3 · Montos'],
+  ['b-leer', 'Cómo leer la hoja'],
+  ['b-ayuda', '¿Algo no sale?'],
+  ['b-check', 'Checklist'],
+] as const
+
+function AyudaEstructura() {
+  return (
+    <div className="ayuda stack">
+      <header className="ay-hero">
+        <div>
+          <p className="eyebrow">Manual de las áreas de backoffice · FU-003 Estructura · Presupuesto 2027</p>
+          <h1>Así armas el presupuesto 2027 de tu área</h1>
+          <p>En tu hoja cargas el personal del área y sus demás gastos, mes a mes. El sistema hace las cuentas y guarda solo cada cambio.</p>
+        </div>
+        <nav className="ay-indice" aria-label="Secciones del manual">
+          {SECC003.map(([id, t], i) => <button key={id} type="button" onClick={() => ir(id)}><span>{i + 1}</span>{t}</button>)}
+        </nav>
+      </header>
+
+      <Seccion id="b-que" n={1} titulo="Qué te toca">
+        <p>Presupuestas los <b>gastos 2027 de tu área</b>: el personal y todo lo demás que el área necesita para operar (sistemas, servicios, mantenimiento, capacitaciones, etc.), <b>mes a mes, en dólares y sin IGV</b>.</p>
+        <p>Estos gastos son de toda la empresa: no se reparten a sedes ni a marcas. En el resultado se restan después del resultado operativo de los negocios (RO) para llegar al <b>resultado operativo neto (RON)</b> y, luego de participación de trabajadores e impuesto a la renta, al <b>resultado del ejercicio</b>.</p>
+        <div className="ay-formula">RO de los negocios − <b>gastos de las áreas de backoffice</b> − conceptos de empresa = RON</div>
+      </Seccion>
+
+      <Seccion id="b-entrar" n={2} titulo="Cómo entrar">
+        <ol className="ay-lista">
+          <li>Entra a <b>danieldavilacuadros.github.io/ppto_2027_IM</b> (mejor en Chrome o Edge, desde una computadora).</li>
+          <li>Elige <b>Con contraseña</b> y escribe tu correo de la empresa y la contraseña inicial que te envió administración.</li>
+          <li>La primera vez, el sistema te pide <b>crear tu propia contraseña</b> (mínimo 8 caracteres). Hazlo antes de seguir.</li>
+        </ol>
+        <Tip>Si olvidas tu contraseña, pide a administración (Daniel Dávila) que la restablezca: te dará una temporal y el sistema te pedirá cambiarla.</Tip>
+      </Seccion>
+
+      <Seccion id="b-hoja" n={3} titulo="Tu hoja">
+        <ol className="ay-lista">
+          <li>Arriba, entra a <b>Formatos</b>. Verás solo <b>FU-003 · Estructura</b>.</li>
+          <li>En <b>Área</b> ya aparece la tuya (si llevas más de una, elígela ahí).</li>
+          <li>De arriba hacia abajo verás: <b>Agrupaciones y conceptos del área</b>, <b>Personal del área</b> y, al final, <b>la hoja del presupuesto</b> con los 12 meses y el total 2027.</li>
+        </ol>
+        <p>Mientras no cambies nada, la barra dice «Sin guardar todavía». Con el primer cambio la hoja se crea y, desde ahí, <b>cada cambio se guarda solo</b> («Guardando…» → «Guardado»).</p>
+      </Seccion>
+
+      <Seccion id="b-personal" n={4} titulo="Paso 1 · Personal (sale siempre)">
+        <p>En <b>Personal del área</b> carga a cada persona del área, incluso puestos vacantes que se cubrirán en 2027:</p>
+        <ol className="ay-lista">
+          <li>Pulsa <b>+ Agregar puesto</b>.</li>
+          <li><b>Cargo</b> y <b>nombre</b> (el nombre es opcional; puedes poner «Vacante»).</li>
+          <li><b>Fijo mensual S/</b>: el sueldo bruto mensual, <b>en soles</b>.</li>
+          <li><b>Variable</b>: «Sin variable», «% del fijo (bono)» o «Monto fijo S/ al mes».</li>
+          <li><b>Desde</b> y <b>Hasta</b>: los meses en que el puesto está activo (por ejemplo, un ingreso desde abril).</li>
+        </ol>
+        <p>El sistema pasa los soles a dólares con el <b>TC</b> (3.4 por defecto) y suma la <b>carga laboral</b> (40 %, factor de toda la empresa). Arriba, en la hoja, la fila <b>Equipos por trabajador</b> es el costo mensual en US$ por persona activa (laptop, celular, licencias): escríbelo en su casilla amarilla.</p>
+        <p>El <b>headcount</b> de cada mes sale solo: son los puestos activos ese mes.</p>
+      </Seccion>
+
+      <Seccion id="b-agr" n={5} titulo="Paso 2 · Agrupaciones y conceptos">
+        <p>Todo lo que no es personal va en <b>agrupaciones</b> que tú creas, cada una con sus <b>conceptos</b>. Ejemplo para Tecnologías de la Información:</p>
+        <table className="tbl ay-tbl">
+          <thead><tr><th>Agrupación</th><th>Conceptos</th></tr></thead>
+          <tbody>
+            <tr><td><b>Mantenimiento de sistemas</b></td><td>DMS · SAP · Antivirus · Correo y Office</td></tr>
+            <tr><td><b>Servicios</b></td><td>Internet de sedes · Telefonía · Soporte externo</td></tr>
+            <tr><td><b>Capacitación</b></td><td>Cursos · Certificaciones</td></tr>
+          </tbody>
+        </table>
+        <ol className="ay-lista">
+          <li><b>+ Agregar agrupación</b> crea una nueva; escribe su nombre en la casilla.</li>
+          <li>Dentro de cada agrupación, <b>+ Agregar concepto</b> crea un concepto; escribe su nombre.</li>
+          <li>Para renombrar, escribe sobre el nombre y pulsa Enter.</li>
+          <li>Para eliminar, pulsa «Eliminar agrupación» o «×» del concepto y luego <b>«¿Seguro?»</b> para confirmar. Se borran también sus montos.</li>
+        </ol>
+        <Tip>Agrupa como tu área lo maneja en el día a día: así luego es fácil comparar el presupuesto con el gasto real.</Tip>
+      </Seccion>
+
+      <Seccion id="b-montos" n={6} titulo="Paso 3 · Montos de cada mes">
+        <p>Cada concepto aparece en la hoja como una <b>fila amarilla</b>. Escribe el monto de cada mes:</p>
+        <ul className="ay-lista">
+          <li>En <b>dólares (US$) y sin IGV</b>. Si tu proveedor cobra en soles, divide entre el tipo de cambio (3.4).</li>
+          <li>En <b>positivo</b>: el sistema lo toma como gasto y lo resta (lo verás entre paréntesis).</li>
+          <li>Solo números, sin comas ni puntos de miles. Pulsa <b>Enter</b> o haz clic fuera para guardar.</li>
+          <li>Un gasto anual (licencia, renovación) va en el mes en que se paga, o repartido en 12 meses si así se contabiliza.</li>
+        </ul>
+        <Ojo>Las <b>inversiones</b> (compra de equipos, implementaciones, proyectos) no van en tu hoja: avísalas a administración, que las carga por proyecto en «Conceptos de empresa».</Ojo>
+      </Seccion>
+
+      <Seccion id="b-leer" n={7} titulo="Cómo leer la hoja">
+        <table className="tbl ay-tbl">
+          <tbody>
+            <tr><td><b>Total personal</b></td><td>Fijos + variables + carga laboral + equipos, de la tabla de personal</td></tr>
+            <tr><td><b>Total de cada agrupación</b></td><td>Suma de sus conceptos</td></tr>
+            <tr><td><b>Total del área</b></td><td>Personal + todas las agrupaciones: es lo que tu área le cuesta a la empresa en 2027</td></tr>
+            <tr><td><b>Indicadores de arriba</b></td><td>Headcount promedio, total de personal y total del área en el año</td></tr>
+          </tbody>
+        </table>
+        <p>Con <b>Subtotales</b> o <b>Totales</b> (a la derecha, sobre la hoja) ves solo las filas de resumen.</p>
+      </Seccion>
+
+      <Seccion id="b-ayuda" n={8} titulo="¿Algo no sale?">
+        <table className="tbl ay-tbl">
+          <tbody>
+            <tr><td><b>No veo FU-003 o mi área</b></td><td>Recarga con Ctrl + F5. Si sigue, pide a administración que revise tu acceso.</td></tr>
+            <tr><td><b>Dice «Solo lectura»</b></td><td>Tienes acceso para ver, no para editar: pide el permiso a administración.</td></tr>
+            <tr><td><b>Dice «No se pudo guardar»</b></td><td>Revisa tu internet y vuelve a escribir el último valor. Si persiste, cierra sesión y entra de nuevo.</td></tr>
+            <tr><td><b>Olvidé mi contraseña</b></td><td>Pide a administración que la restablezca.</td></tr>
+          </tbody>
+        </table>
+      </Seccion>
+
+      <Seccion id="b-check" n={9} titulo="Checklist antes de terminar">
+        <ul className="ay-lista">
+          <li>Todo el personal del área está en la tabla, con su sueldo en soles y sus meses.</li>
+          <li>Pusiste el costo de equipos por trabajador.</li>
+          <li>Cada gasto del área tiene su agrupación y concepto.</li>
+          <li>Los 12 meses tienen montos en US$, sin IGV.</li>
+          <li>El total del área 2027 tiene sentido frente a lo que gastó tu área en 2026.</li>
+          <li>La barra dice «Guardado».</li>
+        </ul>
+      </Seccion>
+    </div>
+  )
+}
+
+/** Ayuda: manual del jefe comercial o de las áreas de backoffice (según lo que tiene asignado cada persona). */
+export default function Ayuda() {
+  const perm = usePermisos()
+  const soloEstructura = perm.listo && perm.tieneLinea('empresa') && !perm.tieneLinea('unidades') && !perm.esAdmin
+  const [cual, setCual] = useState<'' | 'comercial' | 'estructura'>('')
+  const vista = cual || (soloEstructura ? 'estructura' : 'comercial')
+  return (
+    <div className="stack">
+      <nav className="subtabs" aria-label="Manual">
+        <a href="#" className={vista === 'comercial' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setCual('comercial') }}>Manual del jefe comercial</a>
+        <a href="#" className={vista === 'estructura' ? 'active' : ''} onClick={(e) => { e.preventDefault(); setCual('estructura') }}>Manual de áreas de backoffice (FU-003)</a>
+      </nav>
+      {vista === 'estructura' ? <AyudaEstructura /> : <AyudaComercial />}
+    </div>
   )
 }

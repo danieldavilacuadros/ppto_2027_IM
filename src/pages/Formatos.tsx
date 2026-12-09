@@ -384,6 +384,17 @@ export default function Formatos() {
   }, [conTabla, conEnlaces, cols, hoja, fmt])
   const vinculadas = useMemo(() => new Set(Object.keys(enlaces)), [enlaces])
 
+  // agrupaciones (FU-003) y tabla de personal; en FU-003 van arriba de la hoja, en los demás formatos debajo
+  const armado = !datos || !conEnlaces || !cols ? null : <>
+          {fmt.id === 'FU-003' && hoja.id !== 'total' && <Agrupaciones grupos={conEnlaces.G ?? []} editable={puedeEditar}
+            proyectos={hoja.id === 'conceptos'} onCambio={(G, quitar) => {
+              const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
+              cambiar({ ...datos, G, M })
+            }} />}
+          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
+            marcas={(conEnlaces.V ?? []).map((v) => v.marca)} tc={conEnlaces.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
+            onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}
+  </>
   const ESTADO: Record<Estado, string> = {
     ejemplo: fmt.id === 'FU-003' ? 'Sin guardar todavía: la hoja se guarda sola con el primer cambio' : 'Sin guardar todavía: se muestran los valores de ejemplo del Excel', guardado: 'Guardado',
     guardando: 'Guardando…', pendiente: 'Cambios por guardar…', error: 'No se pudo guardar el último cambio',
@@ -454,6 +465,7 @@ export default function Formatos() {
           : 'No tienes asignada ninguna hoja de este tipo. Si crees que deberías tenerla, consulta con administración.'}</p></div>
       ) : !datos || !cols ? <p className="muted">Cargando la hoja…</p> : (
         <>
+          {fmt.id === 'FU-003' && armado}
           <div className="kpis">
             {fmt.kpis(hoja.id).map(([lab, k, f], i, arr) => (
               <div key={k} className={'kpi' + (i === arr.length - 1 ? ' mc' : '')}>
@@ -488,18 +500,11 @@ export default function Formatos() {
             const M = { ...d.M }; Object.keys(enlaces).forEach((k) => { M[k] = datos.M[k] })
             cambiar({ ...d, M })
           }} />
-          {fmt.id === 'FU-003' && hoja.id !== 'total' && <Agrupaciones grupos={conEnlaces!.G ?? []} editable={puedeEditar}
-            proyectos={hoja.id === 'conceptos'} onCambio={(G, quitar) => {
-              const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
-              cambiar({ ...datos, G, M })
-            }} />}
-          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : 'sede'} filas={(conEnlaces!.T ?? []) as Puesto[]}
-            marcas={(conEnlaces!.V ?? []).map((v) => v.marca)} tc={conEnlaces!.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
-            onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}
-          <p className="muted small">El número gris al lado de cada rubro es su fila en el Excel. {hist
+          {fmt.id !== 'FU-003' && armado}
+          {fmt.id !== 'FU-003' && <p className="muted small">El número gris al lado de cada rubro es su fila en el Excel. {hist
             ? `La columna «Histórico 2026» es el promedio mensual real del contable (${hist.meses} meses). Headcount, test drives e IF&E todavía no tienen histórico; alquileres, impuestos, seguros, honorarios y electricidad van al consolidado por sede.`
             : fmt.id === 'FU-001' ? 'Esta marca no tiene histórico contable 2026 en esta sede: la columna «Histórico 2026» muestra el ejemplo.'
-            : 'La columna «Histórico 2026» la llenará el histórico de cada formato.'}</p>
+            : 'La columna «Histórico 2026» la llenará el histórico de cada formato.'}</p>}
         </>
       )}
     </section>
