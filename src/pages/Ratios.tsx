@@ -53,7 +53,8 @@ export default function Ratios() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b, perm.listo, propio, perm.verComo?.id])
 
-  const sedes = [...new Set(filas.map((x) => x.sede))]
+  const ORDEN = ['AREQUIPA', 'CUSCO', 'ICA', 'JULIACA', 'TRUJILLO', 'PIURA']
+  const sedes = [...new Set(filas.map((x) => x.sede))].sort((a, c) => (ORDEN.indexOf(a) + 1 || 99) - (ORDEN.indexOf(c) + 1 || 99))
   const sedeOk = sedes.includes(sedeSel) ? sedeSel : sedes[0] ?? ''
   const ordM = cat?.marcas ?? []
   const marcasDe = (xs: typeof filas) => [...new Set(xs.map((x) => x.marca))].sort((a, c) => ordM.indexOf(a) - ordM.indexOf(c))
