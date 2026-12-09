@@ -124,7 +124,7 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
   const todos = !fNeg.length && !fSede.length
   const armar = (s: string) => {
     const negs = (Object.keys(NEG) as Neg[]).filter((n) => okNeg(n) && D[s]?.[n])
-    const pend = sedes.includes(s) ? DE_SEDE.filter((n) => okNeg(n) && !D[s]?.[n]) : []
+    const pend = sedes.includes(s) && !propio ? DE_SEDE.filter((n) => okNeg(n) && !D[s]?.[n]) : []
     const t = [1, 2, 3, 4].map((i) => negs.reduce((a, n) => a + (D[s][n]![i] as number), 0))
     return { s, negs, pend, fact: t[0], mb: t[1], mc: t[2], ro: t[3] }
   }
