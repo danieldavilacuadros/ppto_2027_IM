@@ -64,13 +64,13 @@ export default function Resumen() {
   // métricas (filas de la tabla); cada entidad (negocio, sede o marca) es una columna
   const cols: [string, (n: Nodo) => string][] = vista === 'sede'
     ? [['Unidades', (n) => n.vol ? entero(v(n.vol)) : ''], ['Facturación', (n) => money(v(n.fact))], ['Contribución del negocio', (n) => money(v(n.cneg))],
-      ['Gastos de la sede', (n) => money(v(n.gsede))], ['RO', (n) => money(v(n.util))], ['% RO s/ fact.', (n) => n.fact && v(n.fact) ? pct(v(n.util) / v(n.fact)) : '']]
+      ['Gastos de la sede', (n) => money(v(n.gsede))], ['Resultado operativo', (n) => money(v(n.util))], ['% Resultado operativo s/ fact.', (n) => n.fact && v(n.fact) ? pct(v(n.util) / v(n.fact)) : '']]
     : vista === 'marca'
       ? [['Unidades', (n) => entero(v(n.vol))], ['Facturación', (n) => money(v(n.fact))], ['Margen final (MB 3)', (n) => money(v(n.mb))],
-        ['Margen de contribución (MC)', (n) => money(v(n.mc))], ['% MC s/ fact.', (n) => v(n.fact) ? pct(v(n.mc) / v(n.fact)) : ''], ['RO', (n) => money(v(n.util))]]
+        ['Margen de contribución (MC)', (n) => money(v(n.mc))], ['% MC s/ fact.', (n) => v(n.fact) ? pct(v(n.mc) / v(n.fact)) : ''], ['Resultado operativo', (n) => money(v(n.util))]]
       : [['Volumen', (n) => n.pendiente ? '' : n.vol ? `${entero(v(n.vol))}${n.volTxt ? ' ' + n.volTxt : ''}` : ''], ['Facturación', (n) => money(v(n.fact))],
         ['Margen final (MB 3)', (n) => money(v(n.mb))], ['Margen de contribución (MC)', (n) => n.pendiente ? 'pendiente' : money(v(n.mc))],
-        ['Gastos de sede', (n) => money(v(n.gsede))], ['RO', (n) => n.pendiente ? 'pendiente' : money(v(n.util))],
+        ['Gastos de sede', (n) => money(v(n.gsede))], ['Resultado operativo', (n) => n.pendiente ? 'pendiente' : money(v(n.util))],
         ['% s/ facturación', (n) => n.fact && v(n.fact) && n.util ? pct(v(n.util) / v(n.fact)) : '']]
   const filas = vista === 'sede' ? r.sedes : vista === 'marca' ? r.marcas : r.negocios
 
@@ -149,7 +149,7 @@ export default function Resumen() {
           </tr></thead>
           <tbody>
             {cols.map(([t, f]) => (
-              <tr key={t} className={/^RO$|contribución/i.test(t) ? 'res-clave' : ''}>
+              <tr key={t} className={/^Resultado operativo$|contribución/i.test(t) ? 'res-clave' : ''}>
                 <td className="c-rub"><b>{t}</b></td>
                 {columnas.map((n) => <td key={n.id} className={[n.tipo ?? '', n.pendiente ? 'pend' : ''].join(' ')}>{f(n)}</td>)}
               </tr>
