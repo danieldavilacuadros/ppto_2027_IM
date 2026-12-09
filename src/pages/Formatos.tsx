@@ -319,7 +319,7 @@ export default function Formatos() {
         c.ron = ron[i]; c.part = imp.part[i]; c.ir = imp.ir[i]; c.rej = imp.rej[i]
         return c
       })
-      nt = est.hay ? `Áreas guardadas: ${est.areas.length}${est.conceptos ? ' · conceptos de empresa guardados' : ' · sin conceptos de empresa guardados'} · IF&E ${ife ? 'integrado' : 'independiente'}` : 'Aún no hay hojas de FU-003 guardadas: el RON es igual al RO de la empresa'
+      nt = est.hay ? `Áreas con montos: ${est.areas.length}${est.conceptos ? ' · conceptos de empresa guardados' : ' · sin conceptos de empresa guardados'} · IF&E ${ife ? 'integrado' : 'independiente'}` : 'Aún no hay hojas de FU-003 guardadas: el RON es igual al RO de la empresa'
     } else if (fmt.id === 'FU-001-B' && hoja.id === 'total') {
       const { data: hs } = await sb().from('hojas').select('datos').match({ formato: 'FU-001-B', hoja: 'marca', anio: ANIO })
       if (hs && hs.length) { d.S = sumaMarcasB(hs.map((h) => completar(FORMATOS[2].ejemplo('marca'), h.datos as Partial<Datos>))); nt = `Marketing de marcas: suma de ${hs.length} hoja${hs.length === 1 ? '' : 's'} guardada${hs.length === 1 ? '' : 's'}` }
@@ -375,7 +375,7 @@ export default function Formatos() {
   const vinculadas = useMemo(() => new Set(Object.keys(enlaces)), [enlaces])
 
   const ESTADO: Record<Estado, string> = {
-    ejemplo: 'Sin guardar todavía: se muestran los valores de ejemplo del Excel', guardado: 'Guardado',
+    ejemplo: fmt.id === 'FU-003' ? 'Sin guardar todavía: la hoja se guarda sola con el primer cambio' : 'Sin guardar todavía: se muestran los valores de ejemplo del Excel', guardado: 'Guardado',
     guardando: 'Guardando…', pendiente: 'Cambios por guardar…', error: 'No se pudo guardar el último cambio',
   }
 

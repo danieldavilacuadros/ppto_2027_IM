@@ -80,7 +80,7 @@ export function calcular003(hoja: string, d: Datos): Col[] {
 }
 
 export interface Estructura {
-  /** hay alguna hoja de FU-003 guardada */
+  /** FU-003 ya tiene montos cargados */
   hay: boolean
   areas: { id: string; total: Serie13 }[]
   conceptos: Col[] | null
@@ -96,7 +96,8 @@ export function estructura(hojas: { hoja: string; alcance: string; datos: Partia
   const hc = hojas.find((x) => x.hoja === 'conceptos')
   const conceptos = hc ? comp('conceptos', hc.datos) : null
   const total = Array.from({ length: 13 }, (_, i) => areas.reduce((a, x) => a + x.total[i], 0) + (conceptos ? Number(conceptos[i].total) || 0 : 0))
-  return { hay: areas.length > 0 || !!hc, areas, conceptos, total }
+  // hay estructura cuando algo de FU-003 tiene montos (una hoja guardada en cero no cuenta)
+  return { hay: Math.abs(total[12]) > 0.5, areas, conceptos, total }
 }
 
 /** Participación de trabajadores (8 %) y luego impuesto a la renta (29.5 % del saldo), sobre el RON del año.
