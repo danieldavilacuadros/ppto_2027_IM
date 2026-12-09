@@ -96,7 +96,7 @@ export function rowsSede(marcas){
     ['fin','Gastos financieros','c',null,null,Object.assign({ind:1},sum)],
     ['repr','Gastos de representación','c',null,null,Object.assign({ind:1},sum)],
     ['gop','Gastos de operación de las marcas','s',null,null,{cls:'gop'}],
-    ['mc','Contribución de Unidades · Σ marcas','s'],['mc','','p'],
+    ['mc','MC Marca de Unidades · Σ marcas','s'],['mc','','p'],
     ['','IF&E de la sede · solo con el check Integrado','sec'],
     ['ifeG','(−) Gastos de IF&E de la sede (empate)','c',null,null,{src:'FU-001-A',onlyInt:1,note:'Asesores F&I, instalación, marketing, local y representación del consolidado de IF&E de la sede. Su margen ya está en cada marca.'}],
     ['cneg','Contribución del negocio en la sede','s'],
@@ -105,11 +105,11 @@ export function rowsSede(marcas){
     ['plan','Tabla de personal (jefe de sede, administración, caja, PDI…)','c',null,null,{ind:1,src:'Tabla de personal'}]];
   GRUPOS.forEach(([g,n])=>{ R.push([g,n,'g']);
     GS.filter(x=>x[2]===g).forEach(([id,lab,,acc])=>R.push([id,lab,'in',null,null,{ind:1,m:id,note:acc.length?'Histórico: '+acc.join(' + '):'Sin cuenta propia en el histórico'}])); });
-  R.push(['gsede','Gastos de la sede','s',null,null,{cls:'gop'}],['usede','Utilidad de la sede','s',null,null,{cls:'mc'}],['usede','','p'],
+  R.push(['gsede','Gastos de la sede','s',null,null,{cls:'gop'}],['usede','MC Sede','s',null,null,{cls:'mc'}],['usede','','p'],
     ['','Reparto a las marcas · gastos de sede por facturación de vehículos; IF&E por margen de IF&E (criterios provisionales)','sec']);
   marcas.forEach(m=>{ R.push(['part@'+m,'Participación en la facturación · '+m,'p',null,null,{part:1}]);
     R.push(['partI@'+m,'Participación en el margen de IF&E · '+m,'p',null,null,{part:1,onlyInt:1}]);
     R.push(['asig@'+m,'Gastos de sede e IF&E asignados · '+m,'c',null,null,{ind:1}]);
-    R.push(['um@'+m,'Utilidad de '+m+' en la sede','c',null,null,{ind:1,l2:1}]); });
+    R.push(['um@'+m,'MC Sede · '+m,'c',null,null,{ind:1,l2:1}]); });
   return R;
 }

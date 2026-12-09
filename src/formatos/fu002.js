@@ -70,7 +70,7 @@ export function rows002(){
     ['','Gastos directos de la línea','sec'],
     ...GRUPOS.flatMap(([gid,lab])=>grp(gid,lab)),
     ['gdir','Gastos directos de la línea','s',54,null,{cls:'gop'}],
-    ['mc','Margen de contribución','s',56,null,{cls:'mc'}],['mc','% sobre la facturación','p'],
+    ['mc','MC Marca','s',56,null,{cls:'mc'}],['mc','% sobre la facturación','p'],
     ['','Gastos indirectos','sec'],
     ...grp('ind','Gastos indirectos'),
     ['ron','Resultado operativo neto','s',70,null,{cls:'mc'}],['ron','% sobre la facturación','p']];

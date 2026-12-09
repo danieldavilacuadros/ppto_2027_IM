@@ -153,7 +153,7 @@ function PorSede({ datos, error }: { datos: ReturnType<typeof armarDatos> | null
         </div>
       ) : <p className="pp-vacio">No hay datos para esta combinación: Seminuevos y Lubricantes no tienen sede. Cambia el negocio o la sede.</p>}
       <p className="pp-aviso"><b>Versión 1 del presupuesto</b> · Montos aproximados, aún pendientes de afinar gastos y costos.</p>
-      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. % de MB y RON sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo. MB = margen final (MB3). RON = margen de contribución. Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
+      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. % de MB y RON sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo. MB = margen final (MB3). RON = margen de contribución (MC Marca). Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
     </>
   )
 }

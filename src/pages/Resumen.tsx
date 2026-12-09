@@ -64,13 +64,13 @@ export default function Resumen() {
   // métricas (filas de la tabla); cada entidad (negocio, sede o marca) es una columna
   const cols: [string, (n: Nodo) => string][] = vista === 'sede'
     ? [['Unidades', (n) => n.vol ? entero(v(n.vol)) : ''], ['Facturación', (n) => money(v(n.fact))], ['Contribución del negocio', (n) => money(v(n.cneg))],
-      ['Gastos de la sede', (n) => money(v(n.gsede))], ['Utilidad', (n) => money(v(n.util))], ['% s/ facturación', (n) => n.fact && v(n.fact) ? pct(v(n.util) / v(n.fact)) : '']]
+      ['Gastos de la sede', (n) => money(v(n.gsede))], ['MC Sede', (n) => money(v(n.util))], ['% MC Sede s/ fact.', (n) => n.fact && v(n.fact) ? pct(v(n.util) / v(n.fact)) : '']]
     : vista === 'marca'
       ? [['Unidades', (n) => entero(v(n.vol))], ['Facturación', (n) => money(v(n.fact))], ['Margen final (MB 3)', (n) => money(v(n.mb))],
-        ['Margen de contribución', (n) => money(v(n.mc))], ['% MC s/ fact.', (n) => v(n.fact) ? pct(v(n.mc) / v(n.fact)) : ''], ['Utilidad en las sedes', (n) => money(v(n.util))]]
+        ['MC Marca', (n) => money(v(n.mc))], ['% MC Marca s/ fact.', (n) => v(n.fact) ? pct(v(n.mc) / v(n.fact)) : ''], ['MC Sede', (n) => money(v(n.util))]]
       : [['Volumen', (n) => n.pendiente ? '' : n.vol ? `${entero(v(n.vol))}${n.volTxt ? ' ' + n.volTxt : ''}` : ''], ['Facturación', (n) => money(v(n.fact))],
-        ['Margen final (MB 3)', (n) => money(v(n.mb))], ['Margen de contribución', (n) => n.pendiente ? 'pendiente' : money(v(n.mc))],
-        ['Gastos de sede', (n) => money(v(n.gsede))], ['Resultado del negocio', (n) => n.pendiente ? 'pendiente' : money(v(n.util))],
+        ['Margen final (MB 3)', (n) => money(v(n.mb))], ['MC Marca', (n) => n.pendiente ? 'pendiente' : money(v(n.mc))],
+        ['Gastos de sede', (n) => money(v(n.gsede))], ['MC Sede', (n) => n.pendiente ? 'pendiente' : money(v(n.util))],
         ['% s/ facturación', (n) => n.fact && v(n.fact) && n.util ? pct(v(n.util) / v(n.fact)) : '']]
   const filas = vista === 'sede' ? r.sedes : vista === 'marca' ? r.marcas : r.negocios
 
@@ -118,7 +118,7 @@ export default function Resumen() {
         <div className="kpi"><span>Unidades nuevas · {periodo}</span><b>{entero(v(r.kpi.u))}</b></div>
         <div className="kpi"><span>Facturación</span><b>{money(v(r.kpi.fact))}</b></div>
         <div className="kpi"><span>Margen final (MB 3)</span><b>{money(v(r.kpi.mb))}</b></div>
-        <div className="kpi"><span>Contribución de los negocios</span><b>{money(v(r.kpi.mc))}</b></div>
+        <div className="kpi"><span>MC Marca · negocios</span><b>{money(v(r.kpi.mc))}</b></div>
         <div className="kpi mc"><span>Resultado antes de estructura</span><b>{money(v(r.kpi.res))}</b></div>
       </div>
 
@@ -149,7 +149,7 @@ export default function Resumen() {
           </tr></thead>
           <tbody>
             {cols.map(([t, f]) => (
-              <tr key={t} className={/Utilidad|contribución/i.test(t) ? 'res-clave' : ''}>
+              <tr key={t} className={/^MC (Marca|Sede)$|contribución/i.test(t) ? 'res-clave' : ''}>
                 <td className="c-rub"><b>{t}</b></td>
                 {columnas.map((n) => <td key={n.id} className={[n.tipo ?? '', n.pendiente ? 'pend' : ''].join(' ')}>{f(n)}</td>)}
               </tr>
@@ -162,10 +162,10 @@ export default function Resumen() {
       <div className="card">
         <h3>Cómo leerlo</h3>
         <ul className="muted small res-notas">
-          <li><b>Facturación</b>: venta de unidades más los ingresos de IF&amp;E (intermediación y venta de equipamiento). <b>Margen final</b>: MB 3 de Unidades (con cortesías, fletes, intermediación, equipamiento, bonos y placas){ife ? '' : ' más el MB de IF&E'}. <b>Margen de contribución</b>: después de los gastos de operación de cada negocio.</li>
+          <li><b>Facturación</b>: venta de unidades más los ingresos de IF&amp;E (intermediación y venta de equipamiento). <b>Margen final</b>: MB 3 de Unidades (con cortesías, fletes, intermediación, equipamiento, bonos y placas){ife ? '' : ' más el MB de IF&E'}. <b>MC Marca</b> (margen de contribución): después de los gastos de operación de cada negocio y marca. <b>MC Sede</b>: el MC Marca menos los gastos de la sede.</li>
           <li><b>IF&amp;E integrado</b>: todo IF&amp;E va dentro de Unidades: su margen, sus gastos propios de cada sede y su parte de los gastos de línea. Los gastos de línea se reparten entre las sedes por facturación de vehículos, y los gastos de IF&amp;E de cada sede se reparten a sus marcas según el margen de IF&amp;E de cada una (criterios provisionales). El IF&amp;E del Canal Corporativo, con su parte de los gastos de línea, va en la columna Canal Corporativo. <b>Independiente</b>: IF&amp;E es una línea propia con su margen, sus gastos y los gastos de línea. El resultado de la empresa es el mismo salvo las comisiones a vendedores por F&amp;I, que cada modo calcula distinto.</li>
           <li><b>Por negocio</b>: cada negocio carga los gastos de sus sedes (personal de sede, alquileres, servicios, gestión, impuestos, seguros y honorarios; en Lubricantes, sus gastos propios) y llega a su <b>resultado del negocio</b>. Al abrir Unidades, cada sede y cada marca muestran su parte de esos gastos.</li>
-          <li><b>Por sede</b>: la utilidad de cada sede es la contribución del negocio menos sus gastos (personal, alquileres, servicios…). Al abrir una sede se ve cada marca con su parte de los gastos, repartidos por facturación de vehículos (criterio provisional).</li>
+          <li><b>Por sede</b>: el MC Sede es la contribución del negocio menos los gastos de la sede (personal, alquileres, servicios…). Al abrir una sede se ve cada marca con su parte de los gastos, repartidos por facturación de vehículos (criterio provisional).</li>
           <li><b>Seminuevos</b> (solo Arequipa) entra con su resultado después de sus propios gastos de local y personal, y en «Por sede» se suma a Arequipa. <b>Lubricantes</b> es una hoja nacional y entra con su resultado operativo (después de sus gastos propios); en «Por sede» va en una fila aparte. <b>Posventa</b> (Repuestos, Taller y PyP de Arequipa, Cusco, Ica y Juliaca, por marca) entra con sus gastos indirectos como gastos de sede; al abrirla se ve cada subnegocio, luego la sede y la marca. En «Por marca», cada marca suma Unidades y Posventa. Falta el Canal Corporativo de vehículos y la estructura de la empresa (FU-003): el resultado es <b>antes de estructura</b>.</li>
         </ul>
         {r.avisos.length > 0 && <>

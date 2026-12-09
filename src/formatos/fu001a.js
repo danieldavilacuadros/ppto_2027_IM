@@ -135,7 +135,7 @@ export function rowsA(k){
         ['viajes','Viajes (solo de marcas)','in',72,null,{ind:1,m:'viajes'}],
         ['atenc','Atenciones a bancos y aseguradoras','in',73,null,{ind:1,m:'atenc'}],
         ['gastos','Gastos propios IF&E','s',52,null,{cls:'gop'}],
-        ['mc','Margen de contribución IF&E','s',75,null,{cls:'mc'}],
+        ['mc','MC Marca IF&E','s',75,null,{cls:'mc'}],
         ['pctI','% sobre ingresos IF&E (intermediación + venta de equipamiento)','p']
       );
     }
