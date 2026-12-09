@@ -1,7 +1,7 @@
 /* Paleta «Crema, grafito y dorado» de PCI (docs/PALETA_PCI.md del repo pci-incamotors) */
 :root{
   /* Fondos y grises */
-  --crema:#FAF6EA; --campo:#FBF9F3; --card:#FFFFFF; --gris-1:#F4F0E4; --gris-2:#E6DFC8; --linea-suave:#F0EADB;
+  --crema:#F6F5F1; --campo:#FAF9F6; --card:#FFFFFF; --gris-1:#F1EEE6; --gris-2:#E6E2D9; --linea-suave:#F0EDE6;
   --muted:#6B675C; --ink:#23211C;
   /* Grafito (encabezado) */
   --grafito:#1F1E1B; --grafito-2:#2C2A25; --grafito-linea:#3A372F; --grafito-txt:#D9D3C3; --grafito-muted:#A8A08C;
@@ -11,7 +11,7 @@
   --verde-f:#E6F2EA; --verde-t:#1F5E3A; --ambar-f:#FBEFD6; --ambar-t:#7A4E00; --rojo-f:#FBE7E4; --rojo-t:#8E2219; --info:#2F55B4;
   /* Tipografía */
   --sans:'Public Sans',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
-  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --mono:'Public Sans',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --code:'JetBrains Mono',ui-monospace,Consolas,monospace;
   --logo:'Cinzel',serif;
   /* Medidas */
   --radio:12px; --radio-campo:8px; --alto-control:44px; --ancho-max:1200px;
@@ -27,10 +27,10 @@
   color-scheme:light;
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--crema);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+body{background:var(--crema);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 h2{font-size:21px;font-weight:700} h3{font-size:16px;font-weight:700}
-code{font-family:var(--f-mono);font-size:.9em}
+code{font-family:var(--code);font-size:.9em}
 .muted{color:var(--muted)} .small{font-size:12.5px} .mono{font-family:var(--f-mono);font-size:10.5px} .d-block{display:block} .nowrap{white-space:nowrap}
 .eyebrow{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .wrap{max-width:var(--ancho-max);margin:0 auto;padding:24px 16px 64px}
@@ -390,3 +390,46 @@ button.res-col:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
 .reset-clave .cin{width:200px;min-width:0}
 .reset-clave small.ok{color:var(--verde-t)}
 .reset-clave small.malo{color:var(--rojo-t)}
+
+/* ───────── Estudio de color (09/12/2026): un trabajo por color ─────────
+   grafito = resultado · ámbar = lo que se llena · azul = lo que llega de otro formato · gris cálido = escalones */
+:root{--tinta-2:#5E5A52;--llenar:#FFF3CC;--llenar-b:#E8B53A;--enlace:#2F5BD3;--enlace-f:#EAF0FD;--anio:#FAF8F3;--escalon:#F1EEE6;--escalon-anio:#ECE8DE;
+  --sub-f:var(--escalon);--grp-f:#FAF9F6}
+/* 7 · etiquetas en frase normal, sin mayúsculas espaciadas */
+.eyebrow,.ctx,.kpi span,.sheet thead th,tr.sec td,.ctab th,.pt thead th,.moneda span,.res-filtro summary small,.ay-tbl th,.ay-nota>b,.ay-ejemplo>b,.ay-m.sec{text-transform:none;letter-spacing:0;font-family:var(--sans)}
+.ctx{font-size:12px;font-weight:600}.kpi span{font-size:12.5px}.sheet thead th{font-size:12px;font-weight:600}
+tr.sec td,tr.sec td.c-rub{font-size:12.5px;font-weight:700;color:var(--tinta-2);border-top:1px solid var(--line)}
+/* 2 · ámbar solo para llenar, como resaltador */
+.inp{border:0;border-radius:4px;background:var(--llenar);box-shadow:inset 0 -2px 0 var(--llenar-b);color:#3D2C00;font-weight:600}
+.inp:focus{outline:2px solid var(--enlace);outline-offset:1px}
+.inp:disabled{background:transparent;box-shadow:none;font-weight:400}
+/* azul = dato que llega de otro formato */
+.src{background:var(--enlace-f);color:var(--enlace);font-family:var(--sans)}
+/* 4 · escalones (subtotales) en gris cálido, sin borde dorado */
+tr.sub td,tr.sub td.c-rub,tr.sub + tr.pct td,tr.sub + tr.pct td.c-rub{background:var(--escalon);border-top:1px solid var(--line);box-shadow:none}
+tr.sub + tr.pct td,tr.sub + tr.pct td.c-rub{border-top:0;border-bottom:1px solid var(--line)}
+tr.sub td.c-rub,tr.sub + tr.pct td.c-rub,tr.sub.gop td.c-rub,tr.sub.gop + tr.pct td.c-rub{box-shadow:none}
+tr.sub.gop td,tr.sub.gop td.c-rub,tr.sub.gop + tr.pct td,tr.sub.gop + tr.pct td.c-rub{background:var(--escalon);border-top:1px solid var(--line)}
+tr.grp td.c-rub{box-shadow:none}
+/* 1 · el resultado: la única franja oscura */
+tr.sub.mc td,tr.sub.mc td.c-rub{background:var(--grafito);color:var(--oro-claro);font-size:14px;font-weight:800;border-top:0}
+tr.sub.mc td.c-rub{color:#fff;box-shadow:none}
+tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);color:var(--grafito-txt);box-shadow:none}
+/* 3 · columna del año resaltada */
+.sheet .c-yr{background:var(--anio);font-weight:700;color:var(--ink)}
+.sheet tr.sub td.c-yr,.sheet tr.sub + tr.pct td.c-yr,.sheet tr.sub.gop td.c-yr,.sheet tr.sub.gop + tr.pct td.c-yr{background:var(--escalon-anio)}
+.sheet tr.grp td.c-yr{background:var(--anio)}
+.sheet tr.sub.mc td.c-yr{background:var(--grafito-2);color:var(--oro-claro)}
+/* 5 · costos de detalle en tinta clara; resultados negativos en rojo */
+.sheet td.neg{color:var(--tinta-2)}
+.sheet tr.sub td.neg{color:var(--ink)}
+.sheet tr.sub.mc td.neg{color:#F19A8F}
+/* 1 · indicadores: el resultado primero y más grande */
+.kpis.con-res{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.kpis.con-res .kpi.res{grid-column:span 2}
+@media(max-width:520px){.kpis.con-res .kpi.res{grid-column:1/-1}}
+.kpi.res{background:var(--grafito);border-color:var(--grafito);color:#fff}
+.kpi.res span{color:var(--grafito-muted)}
+.kpi.res b{color:var(--oro-claro);font-size:30px;line-height:1.1}
+.kpi.mc{border-color:var(--line)}.kpi.mc b{color:var(--ink)}
+.moneda b{font-family:var(--sans)}

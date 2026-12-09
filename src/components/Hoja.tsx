@@ -97,7 +97,8 @@ export default function Hoja({ fmt, hoja, datos, cols, ife, editable, nivel, vin
                       aria-label={`${lab} ${ci === 13 ? 'histórico' : MESES[ci]}`}
                       onBlur={(e) => setM(mk!, mi, e.target.value, !!ex.pct)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />{ex.pct ? <span className="u">%</span> : null}</td>
                   }
-                  return <td key={ci} className={cc}>{valor(f, c)}</td>
+                  const num = Number(c[id])
+                  return <td key={ci} className={cc + (isFinite(num) && num < -0.005 && !ex.pct ? ' neg' : '')}>{valor(f, c)}</td>
                 })}
               </tr>
             )

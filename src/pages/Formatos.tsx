@@ -466,9 +466,9 @@ export default function Formatos() {
       ) : !datos || !cols ? <p className="muted">Cargando la hoja…</p> : (
         <>
           {fmt.id === 'FU-003' && armado}
-          <div className="kpis">
-            {fmt.kpis(hoja.id).map(([lab, k, f], i, arr) => (
-              <div key={k} className={'kpi' + (i === arr.length - 1 ? ' mc' : '')}>
+          <div className="kpis con-res">
+            {(() => { const ks = fmt.kpis(hoja.id); return [ks[ks.length - 1], ...ks.slice(0, -1)] })().map(([lab, k, f], i) => (
+              <div key={k} className={'kpi' + (i === 0 ? ' res' : '')}>
                 <span>{lab}</span><b>{f === 'int' ? entero(cols[12][k]) : money(cols[12][k])}</b>
               </div>
             ))}

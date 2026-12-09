@@ -114,12 +114,12 @@ export default function Resumen() {
         </div>
       </div>
 
-      <div className="kpis">
+      <div className="kpis con-res">
+        <div className="kpi res"><span>Resultado antes de estructura</span><b>{money(v(r.kpi.res))}</b></div>
         <div className="kpi"><span>Unidades nuevas · {periodo}</span><b>{entero(v(r.kpi.u))}</b></div>
         <div className="kpi"><span>Facturación</span><b>{money(v(r.kpi.fact))}</b></div>
         <div className="kpi"><span>Margen final (MB 3)</span><b>{money(v(r.kpi.mb))}</b></div>
         <div className="kpi"><span>MC de los negocios</span><b>{money(v(r.kpi.mc))}</b></div>
-        <div className="kpi mc"><span>Resultado antes de estructura</span><b>{money(v(r.kpi.res))}</b></div>
       </div>
 
       <div className="res-bar">

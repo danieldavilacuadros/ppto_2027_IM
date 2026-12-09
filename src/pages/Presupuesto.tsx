@@ -11,7 +11,7 @@ type Neg = 'unid' | 'posv' | 'fin' | 'semi' | 'lub'
 type Met = 'vol' | 'fact' | 'mb' | 'mc' | 'ro' | 'ron' | 'rej'
 type Valores = [number | null, number, number, number, number] // volumen, facturación, MB, MC, RO (año)
 const NEG: Record<Neg, string> = { unid: 'Unidades', posv: 'Posventa', fin: 'Financiamiento', semi: 'Seminuevos', lub: 'Lubricantes' }
-const COL: Record<Neg, string> = { unid: '#DDA640', posv: '#2F55B4', fin: '#1F5E3A', semi: '#8C8574', lub: '#7A4E00' }
+const COL: Record<Neg, string> = { unid: '#C98B1D', posv: '#2F5BD3', fin: '#1E7A4C', semi: '#7A6F5F', lub: '#8A4B12' }
 const VOL: Record<Neg, string | null> = { unid: 'Unidades', posv: 'Pasos', fin: null, semi: 'Unidades', lub: 'Barriles' }
 const MET: Record<Met, string> = { vol: 'Volumen', fact: 'Facturación', mb: 'MB', mc: 'MC', ro: 'RO', ron: 'RON', rej: 'Resul. Ejercicio' }
 /** líneas de cada negocio; RON y Resultado del Ejercicio son solo de la empresa */
