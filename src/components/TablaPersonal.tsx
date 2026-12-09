@@ -14,7 +14,7 @@ const TEXTO = {
   semi: ['Personal de Seminuevos', 'Coordinador, gerente comercial y demás puestos de Seminuevos que no son vendedores ni tasadores. El variable puede ser un % del MB 3 de Seminuevos, un % del fijo o un monto fijo mensual.',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral (40 %, factor de toda la empresa por ahora). Suma a los gastos de la sede de Seminuevos.'],
   area: ['Personal del área', 'Todos los puestos del área de backoffice: jefe, analistas, asistentes, practicantes. El headcount de cada mes sale de esta tabla (puestos activos entre «Desde» y «Hasta»). El bono puede ser un % del fijo o un monto fijo mensual.',
-    'Montos en soles: se pasan a dólares con el TC y se les suma la carga laboral de la hoja (40 % por defecto). El costo de equipos por trabajador se pone arriba, en la fila «Equipos por trabajador». La tabla la ve quien ve la hoja del área.'],
+    'Montos en soles: se pasan a dólares con el TC y se les suma la carga laboral de la hoja (40 % por defecto). El costo de equipos por trabajador se pone abajo, en la hoja, en la fila «Equipos por trabajador». La tabla la ve quien ve la hoja del área.'],
   marketing: ['Personal del área de marketing', 'Jefe, analistas, diseño, community y demás puestos del área. El bono puede ser un % del fijo o un monto fijo mensual. Quien esté en la tabla no se cuenta en el headcount de arriba: si cargas a todo el equipo aquí, deja el headcount en 0 (los equipos por persona siguen usando el headcount).',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral de la hoja (40 %, factor de toda la empresa por ahora). Suma a los gastos del área, que van a FU-003. La tabla la ve quien ve la hoja Marketing total.'],
 } as const

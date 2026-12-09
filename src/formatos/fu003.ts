@@ -21,7 +21,7 @@ export function filas003(hoja: string, d?: Datos): Fila[] {
   const G = (d?.G ?? []) as Grupo[]
   const R: Fila[] = []
   if (hoja === 'area') {
-    R.push(['', 'Personal · de la tabla de personal (abajo)', 'sec'],
+    R.push(['', 'Personal · de la tabla de personal (arriba)', 'sec'],
       ['hc', 'Headcount', 'c', undefined, null, { int: 1, ind: 1, src: 'Tabla de personal' }],
       ['pfijo', 'Fijos', 'c', undefined, null, { ind: 1 }],
       ['pvari', 'Variables', 'c', undefined, null, { ind: 1 }],

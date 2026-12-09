@@ -35,8 +35,8 @@ export default function Agrupaciones({ grupos, editable, proyectos, onCambio }: 
       <div>
         <h3>{proyectos ? 'Inversiones y otros conceptos' : 'Agrupaciones y conceptos del área'}</h3>
         <p className="muted small">{proyectos
-          ? 'Cada proyecto de inversión es un concepto de «Inversiones de empresa»: ponle el nombre del proyecto y llena su monto de cada mes en la hoja de arriba. Puedes crear otras agrupaciones si hace falta.'
-          : 'Personal sale siempre (de la tabla de personal). Aquí creas las demás agrupaciones del área (por ejemplo, «Mantenimiento de sistemas») y sus conceptos (DMS, SAP…). Los montos de cada mes se llenan en la hoja de arriba, en las filas amarillas.'}</p>
+          ? 'Cada proyecto de inversión es un concepto de «Inversiones de empresa»: ponle el nombre del proyecto y llena su monto de cada mes en la hoja de abajo. Puedes crear otras agrupaciones si hace falta.'
+          : 'Personal sale siempre (de la tabla de personal). Aquí creas las demás agrupaciones del área (por ejemplo, «Mantenimiento de sistemas») y sus conceptos (DMS, SAP…). Los montos de cada mes se llenan en la hoja de abajo, en las filas amarillas.'}</p>
       </div>
       {!grupos.length && <p className="muted small">Todavía no hay agrupaciones{editable ? ': usa «Agregar agrupación».' : '.'}</p>}
       {grupos.map((g, gi) => (

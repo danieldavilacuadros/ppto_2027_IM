@@ -428,7 +428,7 @@ function AyudaEstructura() {
           <li><b>Variable</b>: «Sin variable», «% del fijo (bono)» o «Monto fijo S/ al mes».</li>
           <li><b>Desde</b> y <b>Hasta</b>: los meses en que el puesto está activo (por ejemplo, un ingreso desde abril).</li>
         </ol>
-        <p>El sistema pasa los soles a dólares con el <b>TC</b> (3.4 por defecto) y suma la <b>carga laboral</b> (40 %, factor de toda la empresa). Arriba, en la hoja, la fila <b>Equipos por trabajador</b> es el costo mensual en US$ por persona activa (laptop, celular, licencias): escríbelo en su casilla amarilla.</p>
+        <p>El sistema pasa los soles a dólares con el <b>TC</b> (3.4 por defecto) y suma la <b>carga laboral</b> (40 %, factor de toda la empresa). Abajo, en la hoja, la fila <b>Equipos por trabajador</b> es el costo mensual en US$ por persona activa (laptop, celular, licencias): escríbelo en su casilla amarilla.</p>
         <p>El <b>headcount</b> de cada mes sale solo: son los puestos activos ese mes.</p>
       </Seccion>
 

@@ -225,7 +225,7 @@ function filasTotal003(d?: Datos): Fila[] {
 const FU003: FormatoDef = {
   id: 'FU-003', nombre: 'Estructura', linea: 'empresa',
   hojas: [
-    { id: 'area', nombre: 'Por área', alcance: 'area', descripcion: 'Una hoja por cada área de backoffice. Personal sale siempre (de la tabla de personal de abajo); las demás agrupaciones y conceptos los arma el área con «Agregar agrupación» y «Agregar concepto». Montos del mes en US$: siempre restan.' },
+    { id: 'area', nombre: 'Por área', alcance: 'area', descripcion: 'Una hoja por cada área de backoffice. Personal sale siempre (de la tabla de personal); las demás agrupaciones y conceptos los arma el área con «Agregar agrupación» y «Agregar concepto». Montos del mes en US$: siempre restan.' },
     { id: 'conceptos', nombre: 'Conceptos de empresa', alcance: 'conceptos', descripcion: 'Lo que no pertenece a un área: provisión por desvalorización de existencias, exposición al tipo de cambio (solo en la vista en soles) e inversiones de empresa, un proyecto por concepto. Solo administración.' },
     { id: 'total', nombre: 'Total y RON', alcance: 'total', descripcion: 'Calculada: RO de la empresa (Resumen) menos las áreas de backoffice y los conceptos de empresa = RON; luego participación de trabajadores (8 %) e impuesto a la renta (29.5 % del saldo) = resultado del ejercicio. Solo a nivel empresa: no se reparte a sedes ni negocios.' },
   ],
