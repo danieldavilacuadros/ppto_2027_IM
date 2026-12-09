@@ -12,7 +12,7 @@ export type Col = Record<string, number>
 /** Un puesto de la tabla de personal. fijo y monto en S/ al mes; val de % como fracción. */
 export type Puesto = {
   cargo: string; nombre?: string; fijo: number; tipo: 'ninguno' | 'pctMB' | 'pctPrima' | 'pctFijo' | 'monto'; val: number
-  desde: number; hasta: number; pSede?: string; pDesde?: number; pResto?: number; rep?: 'auto' | Record<string, number>
+  desde: number; hasta: number; /** FU-003: sede del puesto ('' = General) */ sedeA?: string; pSede?: string; pDesde?: number; pResto?: number; rep?: 'auto' | Record<string, number>
 }
 /** Base nacional (12 meses) para la hoja de línea y el prorrateo */
 export type BaseNac = { u: number[]; venta: number[]; mb: number[]; prima: Record<string, number[]>; partes: [string, number[]][] }
@@ -29,7 +29,7 @@ export type Datos = {
   /** FU-001 sede: gastos del consolidado de IF&E de la sede, 12 meses (no se guarda) */
   IG?: number[]
   /** FU-003: agrupaciones y conceptos que arma cada área (se guarda) */
-  G?: { id: string; n: string; c: { id: string; n: string }[] }[]
+  G?: { id: string; n: string; c: { id: string; n: string; s?: string }[] }[]
   /** FU-003 total: nombres de las áreas y de las agrupaciones de conceptos (no se guarda) */
   A?: { areas: { id: string; n: string }[]; grupos: { id: string; n: string }[] }
 }

@@ -14,7 +14,7 @@ import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
 import Agrupaciones from '../components/Agrupaciones'
 import { cargarDatosResumen } from '../resumen/cargar'
 import { calcularBase, agrupar } from '../resumen/motor'
-import { impuestos } from '../formatos/fu003'
+import { impuestos, porSede003 } from '../formatos/fu003'
 
 const ANIO = 2027
 /** Supuestos fijos que se abren a edición solo en ciertas hojas: FU-001 · marca → sedes → claves de P */
@@ -445,13 +445,26 @@ export default function Formatos() {
   // agrupaciones (FU-003) y tabla de personal; en FU-003 van arriba de la hoja, en los demás formatos debajo
   const armado = !datos || !conEnlaces || !cols ? null : <>
           {fmt.id === 'FU-003' && hoja.id !== 'total' && <Agrupaciones grupos={conEnlaces.G ?? []} editable={puedeEditar}
-            proyectos={hoja.id === 'conceptos'} onCambio={(G, quitar) => {
+            proyectos={hoja.id === 'conceptos'} sedes={cat?.sedes} onCambio={(G, quitar) => {
               const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
               cambiar({ ...datos, G, M })
             }} />}
           {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
             marcas={(conEnlaces.V ?? []).map((v) => v.marca)} tc={conEnlaces.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
+            sedes={fmt.id === 'FU-003' ? cat?.sedes : undefined}
             onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}
+    {fmt.id === 'FU-003' && hoja.id !== 'total' && (() => {
+      const ps = porSede003(hoja.id, conEnlaces), tot = Object.values(ps).reduce((a, x) => a + x, 0)
+      const orden = ['', ...(cat?.sedes ?? [])].filter((k) => Math.abs(ps[k] ?? 0) > 0.5)
+      return (
+        <div className="card stack">
+          <div><h3>Distribución por sede (año 2027)</h3>
+            <p className="muted small">Según la sede que elegiste en cada puesto y en cada concepto. «General» es de toda la empresa. Servirá para repartir los gastos en cascada hasta cada sede, línea y marca.</p></div>
+          {!orden.length ? <p className="muted small">Todavía no hay montos cargados.</p> : (
+            <div className="dist-sede">{orden.map((k) => (
+              <div key={k || 'gen'}><small>{k ? k.charAt(0) + k.slice(1).toLowerCase() : 'General'}</small><b>{money(ps[k])}</b><i style={{ width: `${tot ? Math.abs(ps[k] / tot * 100) : 0}%` }} /><em>{tot ? pct(ps[k] / tot) : ''}</em></div>))}</div>)}
+        </div>)
+    })()}
   </>
   const ESTADO: Record<Estado, string> = {
     ejemplo: fmt.id === 'FU-003' ? 'Sin guardar todavía: la hoja se guarda sola con el primer cambio' : 'Sin guardar todavía: se muestran los valores de ejemplo del Excel', guardado: 'Guardado',

@@ -35,10 +35,13 @@ interface Props {
   editable: boolean
   onCambio: (filas: Puesto[]) => void
   onTc: (tc: number) => void
+  /** FU-003: sedes para asignar cada puesto (vacío = General) */
+  sedes?: string[]
 }
 
 /** Tabla de personal: puestos que se cargan a la sede o a toda la línea, con su fijo, variable y meses activos. */
-export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable, onCambio, onTc }: Props) {
+export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable, onCambio, onTc, sedes }: Props) {
+  const S = !!sedes && tipo === 'area'
   const L = tipo === 'linea' || tipo === 'marketing' || tipo === 'semi' || tipo === 'area' // sin reparto por marca
   const [tit, desc, nota] = TEXTO[tipo]
   const set = (i: number, cambio: Partial<Puesto>) => onCambio(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)))
@@ -65,10 +68,10 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
       </div>
       <div className="sheet-wrap">
         <table className="sheet tpers-t">
-          <thead><tr><th>Cargo</th><th>Nombre (opcional)</th><th>Fijo mensual S/</th><th>Variable</th><th>Desde</th><th>Hasta</th>
+          <thead><tr><th>Cargo</th><th>Nombre (opcional)</th><th>Fijo mensual S/</th><th>Variable</th><th>Desde</th><th>Hasta</th>{S && <th>Sede</th>}
             {!L && <th>Reparto por marca</th>}<th className="n">Costo 2027 US$</th>{editable && <th />}</tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={L ? 8 : 9} className="muted">Sin puestos todavía{editable ? ': usa «Agregar puesto».' : '.'}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={(L ? 8 : 9) + (S ? 1 : 0)} className="muted">Sin puestos todavía{editable ? ': usa «Agregar puesto».' : '.'}</td></tr>}
             {filas.map((f, i) => {
               const esPct = f.tipo === 'pctMB' || f.tipo === 'pctPrima' || f.tipo === 'pctFijo'
               const man = !!f.rep && typeof f.rep === 'object'
@@ -96,6 +99,8 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
                   </td>
                   <td>{selMes(f.desde || 1, (n) => set(i, { desde: n }), 'Desde')}</td>
                   <td>{selMes(f.hasta || 12, (n) => set(i, { hasta: n }), 'Hasta')}</td>
+                  {S && <td><select className="cin borde" value={f.sedeA ?? ''} disabled={!editable} aria-label={`Sede de ${f.cargo}`} onChange={(e) => set(i, { sedeA: e.target.value })}>
+                    <option value="">General</option>{sedes!.map((sd) => <option key={sd} value={sd}>{sd.charAt(0) + sd.slice(1).toLowerCase()}</option>)}</select></td>}
                   {!L && <td>
                     <select className="cin borde" value={man ? 'man' : 'auto'} disabled={!editable} aria-label="Tipo de reparto"
                       onChange={(e) => set(i, { rep: e.target.value === 'man' ? Object.fromEntries(marcas.map((m, j) => [m, j ? 0 : 100])) : 'auto' })}>
@@ -113,7 +118,7 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
               )
             })}
           </tbody>
-          <tfoot><tr><td colSpan={L ? 6 : 7}>Total de la tabla (fijo + variable + costo laboral)</td><td className="n">{costo ? money(suma(costo.tot)) : ''}</td>{editable && <td />}</tr></tfoot>
+          <tfoot><tr><td colSpan={(L ? 6 : 7) + (S ? 1 : 0)}>Total de la tabla (fijo + variable + costo laboral)</td><td className="n">{costo ? money(suma(costo.tot)) : ''}</td>{editable && <td />}</tr></tfoot>
         </table>
       </div>
       {!L && costo && Object.keys(costo.marcas).length > 0 && (

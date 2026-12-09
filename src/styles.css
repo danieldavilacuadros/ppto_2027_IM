@@ -527,3 +527,10 @@ tr.sub.mc + tr.pct td,tr.sub.mc + tr.pct td.c-rub{background:var(--grafito-2);co
 /* % debajo del resultado (MC / RO): fondo grafito y letra clara legible */
 .fmt tr.sub.mc + tr.pct td,.fmt tr.sub.mc + tr.pct td.c-rub,.fmt .sheet tr.sub.mc + tr.pct td.c-yr{background:var(--grafito-2);color:#E9DFC6;border-top:0;border-bottom:1.5px solid var(--oro);font-weight:600}
 .fmt tr.sub.mc + tr.pct td.c-yr{color:var(--oro-claro)}
+
+/* FU-003: sede de cada concepto y distribución por sede */
+.agr-sede{width:auto;min-width:110px;font-size:12.5px}
+.dist-sede{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.dist-sede>div{border:1px solid var(--gris-2);border-radius:10px;padding:10px 12px;display:grid;gap:4px}
+.dist-sede small{font-weight:700;color:var(--muted)}.dist-sede b{font-size:18px}
+.dist-sede i{display:block;height:6px;border-radius:99px;background:var(--oro)}.dist-sede em{font-style:normal;font-size:12px;color:var(--muted)}

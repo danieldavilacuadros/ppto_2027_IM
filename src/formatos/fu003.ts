@@ -3,7 +3,8 @@
 import { costoPlan } from './personal.js'
 import type { Col, Datos, Fila, Puesto } from './registro'
 
-export interface Concepto { id: string; n: string }
+/** s: sede a la que pertenece el gasto ('' o ausente = General, toda la empresa) */
+export interface Concepto { id: string; n: string; s?: string }
 export interface Grupo { id: string; n: string; c: Concepto[] }
 export type Serie13 = number[] // 12 meses + año
 
@@ -110,3 +111,20 @@ export function impuestos(ron: Serie13): { part: Serie13; ir: Serie13; rej: Seri
 }
 
 export const vacio13 = (): Serie13 => Array(13).fill(0)
+
+/** Distribución del año por sede (clave '' = General): personal por la sede de cada puesto, conceptos por su sede. */
+export function porSede003(hoja: string, d: Datos): Record<string, number> {
+  const out: Record<string, number> = {}
+  const suma = (k: string, v: number) => { out[k] = (out[k] ?? 0) + v }
+  if (hoja === 'area') {
+    const T = (d.T ?? []) as Puesto[]
+    const pc = costoPlan(T, { lab: d.P.lab ?? 0.4, tc: d.P.tc ?? 3.4 }) as { filas: { tot: number[] }[] }
+    T.forEach((f, i) => {
+      const meses = Math.max(0, Math.min(12, f.hasta || 12) - (f.desde || 1) + 1)
+      suma(f.sedeA ?? '', (pc.filas[i]?.tot ?? []).reduce((a, x) => a + x, 0) - meses * (Number(d.P.eq) || 0))
+    })
+  }
+  if (hoja === 'conceptos') suma('', Array.from({ length: 12 }, (_, i) => gasto(d.M.prov?.[i])).reduce((a, x) => a + x, 0))
+  ;((d.G ?? []) as Grupo[]).forEach((g) => g.c.forEach((c) => suma(c.s ?? '', Array.from({ length: 12 }, (_, i) => gasto(d.M[c.id]?.[i])).reduce((a, x) => a + x, 0))))
+  return out
+}
