@@ -9,13 +9,15 @@ export const XB={ // valores del Excel FU-001-B (CUSCO · Hyundai; total = suma 
 // Marketing de otros negocios: solo gasto, mes a mes (siempre resta, aunque se escriba en positivo)
 export const NEG_B={fin:'financiamiento (intermediación)',acc:'accesorios',semi:'Seminuevos',posv:'Posventa'};
 Object.keys(NEG_B).forEach(k=>{ XB[k]={P:{},M:{gas:Array(13).fill(0)}}; });
+// Canal Corporativo: igual que una hoja de marca (el canal se trata como una sede más), en blanco
+XB.corp={P:{},M:{gas:Array(13).fill(0),rec:Array(13).fill(0),kit:Array(13).fill(0)}};
 export function computeB(kind,P,m){
   const r={};
   if(NEG_B[kind]){ r.gas=-Math.abs(Number(m.gas)||0); r.eGas=r.gas;
     // referencia del negocio (llega enlazada, no se guarda): ingresos y volumen
     r.refIng=Number(m.refIng)||0; r.refU=Number(m.refU)||0; pctsB(r); return r; }
   // kit de bienvenida: siempre es gasto (se acepta escrito en positivo o negativo); no entra al % de recobro
-  if(kind==='marca'){ r.gas=m.gas; r.rec=m.rec; r.kit=-Math.abs(Number(m.kit)||0); }
+  if(kind==='marca'||kind==='corp'){ r.gas=m.gas; r.rec=m.rec; r.kit=-Math.abs(Number(m.kit)||0); }
   else { r.gas=m.s_gas; r.rec=m.s_rec; r.kit=Number(m.s_kit)||0; }
   r.neto=r.gas+r.rec+r.kit;
   if(kind==='total'){
@@ -52,6 +54,16 @@ export function rowsB(k){
       ...(k==='semi'||k==='posv'?[['porU',k==='semi'?'Gasto de marketing por unidad vendida (US$)':'Gasto de marketing por paso vehicular (US$)','c',null,null,{ind:1,dec:2}]]:[]),
       ['','Enlace','sec'],
       ['eGas', k==='fin'?'→ FU-001-A · consolidado de la sede · marketing de financiamiento':k==='acc'?'→ FU-001-A · consolidado de la sede · marketing de accesorios':k==='semi'?'→ FU-004-S · marketing (FU-001-B)':'→ FU-002 · marketing (FU-001-B), repartido entre Repuestos, Taller y PyP por facturación','c',null,null,{ind:1,link:1}]
+    ];
+    if(k==='corp') return [
+      ['','Marketing del Canal Corporativo · marca','sec'],
+      ['gas','(−) Gastos de marketing','in',null,null,{m:'gas',note:'Plan de medios, eventos, activaciones y material de la marca para el Canal Corporativo'}],
+      ['rec','(+) Recobro de marca','in',null,null,{m:'rec',note:'Lo que la marca reembolsa del plan'}],
+      ['kit','(−) Kit de bienvenida','in',null,null,{m:'kit',note:'Monto del mes en US$; siempre resta y no tiene recobro'}],
+      ['neto','Neto marketing de la marca · Canal Corporativo','s',null,null,{cls:'mc'}],
+      ['pctRec','% de recobro sobre el gasto','p'],
+      ['','Enlace','sec'],
+      ['eNet','→ Canal Corporativo (FU-005-C) · marketing de la marca · enlace pendiente','c',null,null,{ind:1,link:1}]
     ];
     if(k==='marca') return [
       ['','Marketing de la marca','sec'],

@@ -44,7 +44,8 @@ export type Fila = [string, string, string, number?, (Sup | null)?, Extra?]
 
 /** Alcance de una hoja: por sede × marca, consolidado de sede, Canal Corporativo, gastos de línea o total sin sede. */
 export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos' | 'mis'
-export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[] }
+export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[]
+  /** hoja por marca de una «sede» que no está en el catálogo (Canal Corporativo) */ sedeFija?: string }
 export interface FormatoDef {
   id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L'
   nombre: string
@@ -141,6 +142,7 @@ const FU001B: FormatoDef = {
   id: 'FU-001-B', nombre: 'Marketing', linea: 'marketing',
   hojas: [
     { id: 'marca', nombre: 'Por sede × marca', alcance: 'marca', descripcion: 'Gasto de marketing y recobro de la marca, mes a mes. Pasan a las filas 55 y 56 de FU-001 de esa sede y marca.' },
+    { id: 'corp', nombre: 'Canal Corporativo', alcance: 'marca', sedeFija: 'CORPORATIVO', descripcion: 'Gasto de marketing y recobro del Canal Corporativo (ventas a empresas y flotas) por marca, mes a mes. El canal se trabaja como una sede más. Su enlace con la hoja del Canal Corporativo (FU-005-C) está pendiente; por ahora no entra al Marketing total ni al Resumen.' },
     { id: 'total', nombre: 'Marketing total', alcance: 'total', descripcion: 'Suma el neto de todas las sedes y marcas y carga una sola vez los gastos del área de marketing, que van a FU-003. El personal del área se carga en la tabla de personal de abajo.' },
     { id: 'fin', nombre: 'Financiamiento', alcance: 'marca', descripcion: 'Gasto de marketing de intermediación financiera por sede y marca, mes a mes. Se suma a los gastos del consolidado de IF&E de la sede (fila «Marketing de financiamiento»).' },
     { id: 'acc', nombre: 'Accesorios', alcance: 'marca', descripcion: 'Gasto de marketing de accesorios por sede y marca, mes a mes. Se suma a los gastos del consolidado de IF&E de la sede (fila «Marketing de accesorios»).' },
@@ -153,7 +155,7 @@ const FU001B: FormatoDef = {
   tablaPersonal: (h) => h === 'total',
   nivel: ([id, , t, , , ex = {}]) => (t === 's' || ['gas', 'rec', 'neto', 'area', 'total'].includes(id)) ? 1 : (t === 'g' || ex.link) ? 2 : 3,
   pct: ([id], c) => c[id],
-  kpis: (h) => ['fin', 'acc', 'semi', 'posv'].includes(h) ? [['Gasto de marketing 2027', 'gas', 'money'], ['Ingresos del negocio 2027', 'refIng', 'money'], ['Gasto sobre ingresos', 'pctIng', 'pct']] : h === 'marca'
+  kpis: (h) => ['fin', 'acc', 'semi', 'posv'].includes(h) ? [['Gasto de marketing 2027', 'gas', 'money'], ['Ingresos del negocio 2027', 'refIng', 'money'], ['Gasto sobre ingresos', 'pctIng', 'pct']] : h === 'marca' || h === 'corp'
     ? [['Gasto de marketing 2027', 'gas', 'money'], ['Recobro de marca 2027', 'rec', 'money'], ['Neto de la marca 2027', 'neto', 'money']]
     : [['Neto de las marcas', 'neto', 'money'], ['Gastos del área', 'area', 'money'], ['Marketing total 2027', 'total', 'money']],
 }
