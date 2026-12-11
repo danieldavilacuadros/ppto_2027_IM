@@ -57,7 +57,7 @@ export default function Formatos() {
     if (!cat || !perm.listo) return null
     const L = fmt.linea
     if (hoja.alcance === 'marca') {
-      const sedes = (hoja.sedeFija ? [hoja.sedeFija] : cat.sedes).filter((s) => (!hoja.sedes || hoja.sedes.includes(s)) && perm.marcasDeSede(s, cat.marcas).some((m) => perm.ver(L, s, m)))
+      const sedes = cat.sedes.filter((s) => (!hoja.sedes || hoja.sedes.includes(s)) && perm.marcasDeSede(s, cat.marcas).some((m) => perm.ver(L, s, m)))
       const marcasPor = (s: string) => perm.marcasDeSede(s, cat.marcas).filter((m) => perm.ver(L, s, m))
       return { sedes, marcasPor }
     }

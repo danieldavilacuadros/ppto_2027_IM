@@ -56,14 +56,14 @@ export function rowsB(k){
       ['eGas', k==='fin'?'→ FU-001-A · consolidado de la sede · marketing de financiamiento':k==='acc'?'→ FU-001-A · consolidado de la sede · marketing de accesorios':k==='semi'?'→ FU-004-S · marketing (FU-001-B)':'→ FU-002 · marketing (FU-001-B), repartido entre Repuestos, Taller y PyP por facturación','c',null,null,{ind:1,link:1}]
     ];
     if(k==='corp') return [
-      ['','Marketing del Canal Corporativo · marca','sec'],
-      ['gas','(−) Gastos de marketing','in',null,null,{m:'gas',note:'Plan de medios, eventos, activaciones y material de la marca para el Canal Corporativo'}],
-      ['rec','(+) Recobro de marca','in',null,null,{m:'rec',note:'Lo que la marca reembolsa del plan'}],
+      ['','Marketing del Canal Corporativo · una sola bolsa, sin marcas','sec'],
+      ['gas','(−) Gastos de marketing','in',null,null,{m:'gas',note:'Plan de medios, eventos, activaciones y material del Canal Corporativo'}],
+      ['rec','(+) Recobro de marca','in',null,null,{m:'rec',note:'Lo que las marcas reembolsan del plan del canal, si aplica'}],
       ['kit','(−) Kit de bienvenida','in',null,null,{m:'kit',note:'Monto del mes en US$; siempre resta y no tiene recobro'}],
-      ['neto','Neto marketing de la marca · Canal Corporativo','s',null,null,{cls:'mc'}],
+      ['neto','Neto marketing del Canal Corporativo','s',null,null,{cls:'mc'}],
       ['pctRec','% de recobro sobre el gasto','p'],
       ['','Enlace','sec'],
-      ['eNet','→ Canal Corporativo (FU-005-C) · marketing de la marca · enlace pendiente','c',null,null,{ind:1,link:1}]
+      ['eNet','→ Canal Corporativo (FU-005-C) · marketing · enlace pendiente','c',null,null,{ind:1,link:1}]
     ];
     if(k==='marca') return [
       ['','Marketing de la marca','sec'],
