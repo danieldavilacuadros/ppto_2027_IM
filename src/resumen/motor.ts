@@ -1,6 +1,6 @@
 // Resumen para gerencia general: arma el presupuesto de toda la empresa con los mismos motores de los formatos.
 // Vistas: por negocio (→ sede → marca), por sede (→ marca) y por marca (→ sede). Columnas de 13 posiciones: 12 meses y el año.
-import { FORMATOS, enlacesHacia001, sumaMarcasA, sumaMarcasB, baseNacionalA, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, type Col, type Datos, type HojaFila } from '../formatos/registro'
+import { FORMATOS, NEGOCIOS_N, enlacesHacia001, sumaMarcasA, sumaMarcasB, baseNacionalA, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, type Col, type Datos, type HojaFila } from '../formatos/registro'
 import { columnsA, lineaA } from '../formatos/fu001a.js'
 import { XU, GS, computeSede, gastosDesdeHistorico } from '../formatos/fu001sede.js'
 import { XS, computeS } from '../formatos/fu004s.js'
@@ -263,6 +263,25 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
     }
     ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)) })
     if (!ps.length && Math.abs(Number(c[12].gsi) || 0) > 0.5) avisos.push(`Sede integral de ${si.sede}: no hay líneas con facturación para repartirla.`)
+  }
+  // Gastos del negocio (FU-008-N, nivel 3): gastos nacionales de cada negocio. Mientras el Resumen no tenga el nivel 3
+  // propio, se reparten a las piezas del negocio por su facturación del mes.
+  const F8 = FORMATOS.find((f) => f.id === 'FU-008-N')!
+  for (const [alc, nom, neg] of NEGOCIOS_N) {
+    const h = hojas.find((x) => x.formato === 'FU-008-N' && x.alcance === alc)
+    if (!h?.datos) continue
+    const base = F8.ejemplo(alc)
+    const c = F8.calcular(alc, { ...base, P: { ...base.P, ...(h.datos.P ?? {}) }, M: { ...(h.datos.M ?? {}) }, T: h.datos.T ?? [], G: (h.datos.G ?? base.G) as Datos['G'] }, ife)
+    const tot = de(c, 'total')
+    if (Math.abs(tot[12]) < 0.5) continue
+    const ps = piezas.filter((p) => p.negocio === neg)
+    const extra = new Map<Pieza, Serie>(ps.map((p) => [p, Z()]))
+    for (let i = 0; i < 12; i++) {
+      const ft = ps.reduce((a, p) => a + (Number(p.fact?.[i]) || 0), 0)
+      ps.forEach((p) => { const e = extra.get(p)!; e[i] = ft ? tot[i] * (Number(p.fact?.[i]) || 0) / ft : tot[i] / ps.length; e[12] += e[i] })
+    }
+    ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)) })
+    if (!ps.length) avisos.push(`Gastos del negocio de ${nom}: el negocio no tiene piezas en el Resumen para repartirlos.`)
   }
   const marcas = [...new Set(porSede.flatMap((x) => x.marcas.map((m) => m.marca)))].sort((a, b) => om(a) - om(b))
   const est = estructura(hojas.filter((x) => x.formato === 'FU-003') as { hoja: string; alcance: string; datos: Partial<Datos> | null }[])

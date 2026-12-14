@@ -51,12 +51,12 @@ export type Extra = Record<string, unknown> & {
 export type Fila = [string, string, string, number?, (Sup | null)?, Extra?]
 
 /** Alcance de una hoja: por sede × marca, consolidado de sede, Canal Corporativo, gastos de línea o total sin sede. */
-export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos' | 'mis'
+export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos' | 'mis' | `n-${string}`
 export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[] }
 export interface FormatoDef {
-  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L' | 'FU-007-S'
+  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L' | 'FU-007-S' | 'FU-008-N'
   nombre: string
-  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa' | 'sedeint'
+  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa' | 'sedeint' | 'negocio'
   /** sedes donde existe el formato (por defecto todas) */
   sedes?: string[]
   hojas: HojaDef[]
@@ -270,7 +270,28 @@ const FU007S: FormatoDef = {
   kpis: () => [['Facturación de las líneas', 'fact', 'money'], ['Personal compartido', 'plan', 'money'], ['Gastos de la sede integral', 'gsi', 'money']],
 }
 
-export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU006L, FU007S]
+// ───────── FU-008-N ─────────
+/** Negocios con hoja de «Gastos del negocio» (IF&E ya tiene su hoja «Gastos de línea» en FU-001-A): [alcance, nombre, negocio del Resumen] */
+export const NEGOCIOS_N: [string, string, string][] = [['n-unidades', 'Unidades', 'unidades'], ['n-posv', 'Posventa', 'posv'], ['n-semi', 'Seminuevos', 'semi'], ['n-lub', 'Lubricantes', 'lub'], ['n-corp', 'Canal Corporativo', 'corp']]
+const ejemploN = (): Datos => ({ P: { tc: 3.4, lab: 0.4, eq: 55 }, M: {}, T: [], G: [
+  { id: 'fin', n: 'Financieros', c: [{ id: 'c_fianza', n: 'Carta fianza' }, { id: 'c_banc', n: 'Gastos bancarios e intereses' }] },
+  { id: 'prov', n: 'Provisiones', c: [{ id: 'c_stock', n: 'Desvalorización de existencias (stock)' }, { id: 'c_scrap', n: 'Scrap' }, { id: 'c_cob', n: 'Cobranza dudosa' }] },
+  { id: 'inv', n: 'Inversiones del negocio', c: [] },
+  { id: 'otros', n: 'Otros gastos del negocio', c: [{ id: 'c_viaj', n: 'Viajes y representación' }] }] })
+const FU008N: FormatoDef = {
+  id: 'FU-008-N', nombre: 'Gastos del negocio', linea: 'negocio',
+  hojas: NEGOCIOS_N.map(([k, n]) => ({ id: k, nombre: n, alcance: k as Alcance,
+    descripcion: `Gastos nacionales de ${n} (nivel 3 de la cascada): no son de una sede ni de una marca. Personal del negocio en la tabla de personal (gerente, jefes multisede, analistas), financieros (carta fianza, bancos), provisiones (stock, scrap, cobranza dudosa), inversiones del negocio y otros. Las agrupaciones y conceptos se arman libremente. Montos del mes en US$: siempre restan.` })),
+  ejemplo: () => ejemploN(),
+  filas: (_h, d) => filas003('area', d).map((f) => f[0] === 'total' ? ['total', 'Total de gastos del negocio', 's', undefined, null, { cls: 'mc' }] as Fila : f),
+  calcular: (_h, d) => calcular003('area', d),
+  tablaPersonal: () => true,
+  nivel: ([, , t]) => t === 's' ? 1 : 3,
+  pct: () => 0,
+  kpis: () => [['Headcount promedio', 'hc', 'int'], ['Personal', 'pers', 'money'], ['Total de gastos del negocio', 'total', 'money']],
+}
+
+export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU006L, FU007S, FU008N]
 
 // ───────── Enlaces entre formatos ─────────
 const SUMA13 = (arrs: number[][]) => Array.from({ length: 13 }, (_, i) => arrs.reduce((a, x) => a + (x[i] || 0), 0))

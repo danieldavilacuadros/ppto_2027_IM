@@ -21,6 +21,7 @@ export function hojasDeAcceso(linea: string, sede: string, alcance: string): [st
     case 'posventa': return marca ? [['FU-002', 'rep'], ['FU-002', 'taller'], ['FU-002', 'pyp']] : sede !== '*' && alcance === '*' ? [['FU-002', 'sede']] : []
     case 'seminuevos': return sede !== '*' ? [['FU-004-S', 'sede']] : []
     case 'sedeint': return sede !== '*' ? [['FU-007-S', 'sede']] : []
+    case 'negocio': return alcance.startsWith('n-') ? [['FU-008-N', alcance]] : []
     case 'lubricantes': return [['FU-006-L', 'total']]
     case 'empresa': return alcance === 'conceptos' ? [['FU-003', 'conceptos']] : alcance.startsWith('a-') ? [['FU-003', 'area']] : []
     default: return []
