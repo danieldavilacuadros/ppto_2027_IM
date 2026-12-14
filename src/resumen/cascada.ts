@@ -31,6 +31,8 @@ export function sedeCascada(p: Pieza): string {
 }
 /** Piezas que no reciben gastos generales (FU-003) en la vista tradicional: la venta de vehículos del Canal Corporativo. */
 const sinGG = (p: Pieza) => p.negocio === 'corp' && p.sub !== 'ife'
+/** Piezas que no reciben el área de marketing (marketing general): Canal Corporativo (vehículos), Seminuevos y Lubricantes. */
+const sinMkt = (p: Pieza) => sinGG(p) || p.negocio === 'semi' || p.negocio === 'lub'
 const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 
 export function calcularCascada(b: Base): Cascada {
@@ -99,18 +101,19 @@ export function calcularCascada(b: Base): Cascada {
   // ── Tradicional: cada operación recibe su parte de cada nivel por facturación (2a, 2b y 3 ya vienen así; el área de
   // marketing y el nivel 4 se reparten sobre la facturación de toda la empresa, mes a mes)
   // El Canal Corporativo (venta de vehículos) no participa de los gastos generales (nivel 4): se reparten entre los demás.
-  const factT = S(ops, 'fact'), factT4 = S(ops.filter((p) => !sinGG(p)), 'fact')
+  // El área de marketing (marketing general) tampoco va a Corporativo, Seminuevos ni Lubricantes.
+  const factT = S(ops, 'fact'), factT4 = S(ops.filter((p) => !sinGG(p)), 'fact'), factTM = S(ops.filter((p) => !sinMkt(p)), 'fact')
   const porFact = (total: Serie, f: Serie | undefined, base = factT): Serie => { const r = Z(); for (let i = 0; i < 12; i++) { r[i] = base[i] ? total[i] * (Number(f?.[i]) || 0) / base[i] : 0; r[12] += r[i] } return r }
   // si algún mes no tiene facturación, ese monto no se puede repartir: se suma al primer mes con facturación del año
   const resto = (total: Serie, base = factT) => { let x = 0; for (let i = 0; i < 12; i++) if (!base[i]) x += total[i]; return x }
-  const sinRep = resto(area) + resto(c4, factT4)
+  const sinRep = resto(area, factTM) + resto(c4, factT4)
   const tradicional: Tradicional[] = ops.map((p, k) => {
-    const t3 = sum(p.c3, porFact(area, p.fact)), t4 = sinGG(p) ? Z() : porFact(c4, p.fact, factT4)
+    const t3 = sum(p.c3, sinMkt(p) ? Z() : porFact(area, p.fact, factTM)), t4 = sinGG(p) ? Z() : porFact(c4, p.fact, factT4)
     const nombre = [titulo(sedeCascada(p)), NOM_NEG[p.negocio], p.marca, p.sub ? SUB[p.sub] ?? p.sub : null].filter(Boolean).join(' · ')
     return { id: 't' + k, sede: sedeCascada(p), negocio: p.negocio, sub: p.sub, nombre, vol: p.vol ?? Z(), mb: p.mb ?? Z(), fact: p.fact ?? Z(), split: p.ifeSplit, c1: p.c1 ?? Z(), c2a: p.c2a ?? Z(), c2b: p.c2b ?? Z(), c3: t3, c4: t4,
       ron: sum(p.c1, p.c2a, p.c2b, t3, t4) }
   }).sort((a, c) => ordenS(a.sede) - ordenS(c.sede) || ORDEN_NEG.indexOf(a.negocio) - ORDEN_NEG.indexOf(c.negocio) || a.nombre.localeCompare(c.nombre, 'es'))
-  if (Math.abs(sinRep) > 0.5 && tradicional.length) { const t = tradicional.find((x) => !(x.negocio === 'corp' && x.sub !== 'ife')) ?? tradicional[0]; t.c4[12] += sinRep; t.ron[12] += sinRep }
+  if (Math.abs(sinRep) > 0.5 && tradicional.length) { const t = tradicional.find((x) => !['corp', 'semi', 'lub'].includes(x.negocio) || (x.negocio === 'corp' && x.sub === 'ife')) ?? tradicional[0]; t.c4[12] += sinRep; t.ron[12] += sinRep }
 
   return {
     porSede, porNegocio, tradicional,
