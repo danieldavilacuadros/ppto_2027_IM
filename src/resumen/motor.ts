@@ -272,7 +272,9 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
     const vc = computeC(dv) as unknown as Col[]
     piezas.push({ sede: null, marca: null, negocio: 'corp', sub: 'veh', vol: de(vc, 'u'), fact: de(vc, 'venta'), mb: de(vc, 'mb'), mc: de(vc, 'mc'), c1: de(vc, 'mc') })
   } else avisos.push('Canal Corporativo: aún no se guarda la hoja de venta de vehículos (FU-005-C).')
-  if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', sub: 'ife', vol: Z(), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')), c1: de(corpC, 'mc'), c3: lineaDe('corp') })
+  if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', sub: 'ife', vol: Z(), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')), c1: de(corpC, 'mc'), c3: lineaDe('corp'),
+    ifeSplit: { volIF: de(corpC, ops), volEq: de(corpC, (c) => (Number(c.nGps) || 0) + (Number(c.nMok) || 0) + (Number(c.nGlp) || 0)),
+      factIF: de(corpC, 'IF'), factEq: de(corpC, 'eqp'), mbIF: de(corpC, 'IF'), mbEq: de(corpC, 'equip') } })
   if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area, c1: Z(), c3: area })
   // Sede integral (FU-007-S, nivel 2b): costos comunes del local. Mientras la cascada no tenga su propio nivel en el
   // Resumen, se reparten a las piezas de Unidades, IF&E y Posventa de la sede por su facturación del mes.

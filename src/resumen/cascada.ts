@@ -29,6 +29,8 @@ export function sedeCascada(p: Pieza): string {
   if (p.negocio === 'lub') return p.sede ? `LUBRICANTES ${p.sede}` : 'LUBRICANTES'
   return p.sede ?? 'NACIONAL'
 }
+/** Piezas que no reciben gastos generales (FU-003) en la vista tradicional: la venta de vehículos del Canal Corporativo. */
+const sinGG = (p: Pieza) => p.negocio === 'corp' && p.sub !== 'ife'
 const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 
 export function calcularCascada(b: Base): Cascada {
@@ -96,18 +98,19 @@ export function calcularCascada(b: Base): Cascada {
 
   // ── Tradicional: cada operación recibe su parte de cada nivel por facturación (2a, 2b y 3 ya vienen así; el área de
   // marketing y el nivel 4 se reparten sobre la facturación de toda la empresa, mes a mes)
-  const factT = S(ops, 'fact')
-  const porFact = (total: Serie, f: Serie | undefined): Serie => { const r = Z(); for (let i = 0; i < 12; i++) { r[i] = factT[i] ? total[i] * (Number(f?.[i]) || 0) / factT[i] : 0; r[12] += r[i] } return r }
+  // El Canal Corporativo (venta de vehículos) no participa de los gastos generales (nivel 4): se reparten entre los demás.
+  const factT = S(ops, 'fact'), factT4 = S(ops.filter((p) => !sinGG(p)), 'fact')
+  const porFact = (total: Serie, f: Serie | undefined, base = factT): Serie => { const r = Z(); for (let i = 0; i < 12; i++) { r[i] = base[i] ? total[i] * (Number(f?.[i]) || 0) / base[i] : 0; r[12] += r[i] } return r }
   // si algún mes no tiene facturación, ese monto no se puede repartir: se suma al primer mes con facturación del año
-  const resto = (total: Serie) => { let x = 0; for (let i = 0; i < 12; i++) if (!factT[i]) x += total[i]; return x }
-  const sinRep = resto(area) + resto(c4)
+  const resto = (total: Serie, base = factT) => { let x = 0; for (let i = 0; i < 12; i++) if (!base[i]) x += total[i]; return x }
+  const sinRep = resto(area) + resto(c4, factT4)
   const tradicional: Tradicional[] = ops.map((p, k) => {
-    const t3 = sum(p.c3, porFact(area, p.fact)), t4 = porFact(c4, p.fact)
+    const t3 = sum(p.c3, porFact(area, p.fact)), t4 = sinGG(p) ? Z() : porFact(c4, p.fact, factT4)
     const nombre = [titulo(sedeCascada(p)), NOM_NEG[p.negocio], p.marca, p.sub ? SUB[p.sub] ?? p.sub : null].filter(Boolean).join(' · ')
     return { id: 't' + k, sede: sedeCascada(p), negocio: p.negocio, sub: p.sub, nombre, vol: p.vol ?? Z(), mb: p.mb ?? Z(), fact: p.fact ?? Z(), split: p.ifeSplit, c1: p.c1 ?? Z(), c2a: p.c2a ?? Z(), c2b: p.c2b ?? Z(), c3: t3, c4: t4,
       ron: sum(p.c1, p.c2a, p.c2b, t3, t4) }
   }).sort((a, c) => ordenS(a.sede) - ordenS(c.sede) || ORDEN_NEG.indexOf(a.negocio) - ORDEN_NEG.indexOf(c.negocio) || a.nombre.localeCompare(c.nombre, 'es'))
-  if (Math.abs(sinRep) > 0.5 && tradicional.length) { const t = tradicional[0]; t.c4[12] += sinRep; t.ron[12] += sinRep }
+  if (Math.abs(sinRep) > 0.5 && tradicional.length) { const t = tradicional.find((x) => !(x.negocio === 'corp' && x.sub !== 'ife')) ?? tradicional[0]; t.c4[12] += sinRep; t.ron[12] += sinRep }
 
   return {
     porSede, porNegocio, tradicional,
@@ -128,13 +131,14 @@ export function cuadroNegocios(c: Cascada): { filas: CuadroNeg[]; global: Cuadro
   const fila = (id: string, nombre: string, ts: Tradicional[]): CuadroNeg => {
     const s = (f: (x: Tradicional) => number) => ts.reduce((a, x) => a + f(x), 0)
     const ron = s((x) => x.ron[12])
-    // Canal Corporativo: el volumen son las unidades vendidas (no las operaciones de su IF&E)
-    return { id, nombre, vol: s((x) => (x.negocio === 'corp' && x.sub === 'ife' ? 0 : x.vol[12])), fact: s((x) => x.fact[12]), mb: s((x) => x.mb[12]), mc: s((x) => x.c1[12]),
+    return { id, nombre, vol: s((x) => x.vol[12]), fact: s((x) => x.fact[12]), mb: s((x) => x.mb[12]), mc: s((x) => x.c1[12]),
       ro: s((x) => x.c1[12] + x.c2a[12] + x.c2b[12]), ron, rej: ron * tasa }
   }
   const filas: CuadroNeg[] = []
-  for (const n of ORDEN_NEG.filter((n) => t.some((x) => x.negocio === n))) {
-    const ts = t.filter((x) => x.negocio === n)
+  // El IF&E del Canal Corporativo va en las columnas de IF&E (intermediación y equipamiento), no en Corporativo
+  const neg = (x: Tradicional) => (x.negocio === 'corp' && x.sub === 'ife' ? 'ife' : x.negocio)
+  for (const n of ORDEN_NEG.filter((n) => t.some((x) => neg(x) === n))) {
+    const ts = t.filter((x) => neg(x) === n)
     if (n !== 'ife' || !ts.some((x) => x.split)) { filas.push(fila(n, NOM_NEG[n], ts)); continue }
     // IF&E: intermediación financiera y equipamiento; los gastos (niveles 2a a 4) se reparten entre ambos por facturación
     const parte = (k: 'IF' | 'Eq'): CuadroNeg => {
