@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { Base, Serie } from '../resumen/motor'
-import { calcularCascada, type FilaC, type Tradicional } from '../resumen/cascada'
+import { calcularCascada, cuadroNegocios, type Cascada, type FilaC, type Tradicional } from '../resumen/cascada'
 import './cascada.css'
 
-type Vista = 'sede' | 'negocio' | 'tradicional'
+type Vista = 'cuadro' | 'sede' | 'negocio' | 'tradicional'
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic']
 const n0 = (v: number) => { if (!isFinite(v) || Math.abs(v) < 0.5) return '–'; const s = Math.abs(Math.round(v)).toLocaleString('en-US'); return v < 0 ? `(${s})` : s }
 const pc = (a: number, b: number) => b ? (a / b * 100).toFixed(1) + ' %' : '–'
@@ -34,19 +34,21 @@ export default function CascadaVista({ b }: { b: Base | null }) {
 
       <div className="cas-bar">
         <nav className="cas-tabs" aria-label="Vista de la cascada">
+          <button type="button" aria-pressed={vista === 'cuadro'} onClick={() => elegir('cuadro')}>Cuadro por negocio</button>
           <button type="button" aria-pressed={vista === 'sede'} onClick={() => elegir('sede')}>Cascada por sede</button>
           <button type="button" aria-pressed={vista === 'negocio'} onClick={() => elegir('negocio')}>Cascada por negocio</button>
           <button type="button" aria-pressed={vista === 'tradicional'} onClick={() => elegir('tradicional')}>Tradicional por operación</button>
         </nav>
-        {vista !== 'tradicional' && <label className="cas-chk"><input type="checkbox" checked={meses} onChange={(e) => setMeses(e.target.checked)} /> Ver meses</label>}
+        {(vista === 'sede' || vista === 'negocio') && <label className="cas-chk"><input type="checkbox" checked={meses} onChange={(e) => setMeses(e.target.checked)} /> Ver meses</label>}
         <span className={'cas-cuadre' + (dif > 1 ? ' malo' : '')} title={`Por sede ${n0(c.cuadre.sede)} · por negocio ${n0(c.cuadre.negocio)} · tradicional ${n0(c.cuadre.tradicional)}`}>
           {dif > 1 ? `Las vistas no cuadran: diferencia ${n0(dif)}` : `Las tres vistas llegan al mismo RON: ${n0(c.cuadre.sede)}`}</span>
       </div>
 
-      {vista === 'tradicional' ? <TablaTradicional filas={c.tradicional} part={N.part} ir={N.ir} rej={N.rej} />
+      {vista === 'cuadro' ? <CuadroNegocio c={c} /> : vista === 'tradicional' ? <TablaTradicional filas={c.tradicional} part={N.part} ir={N.ir} rej={N.rej} />
         : <TablaCascada filas={vista === 'sede' ? c.porSede : c.porNegocio} meses={meses} />}
 
       <p className="muted small">
+        {vista === 'cuadro' && 'Esquema tradicional por negocio: RO = MC menos los gastos de la línea en la sede y su parte de la sede integral; RON = RO menos los gastos nacionales del negocio y su parte, por facturación, del área de marketing y de los gastos generales (FU-003). El resultado del ejercicio por negocio aplica la tasa efectiva de la empresa (resultado ÷ RON): la participación y el IR se calculan solo para la empresa. Corporativo es por ahora el IF&E del Canal Corporativo (falta FU-005-C).'}
         {vista === 'sede' && 'Cada sede suma sus líneas (MC menos los gastos de la línea en la sede = RO de la línea), resta una sola vez la sede integral y llega al RO de la sede. Debajo, los gastos nacionales de cada negocio (nivel 3), el área de marketing y los gastos generales de FU-003 (nivel 4). Seminuevos, Canal Corporativo y Lubricantes son sedes propias.'}
         {vista === 'negocio' && 'Cada negocio suma el RO de su línea en cada sede y resta sus gastos nacionales (nivel 3): resultado del negocio. La sede integral sale aparte como «Gastos comunes de sedes». Mismo RON que la vista por sede.'}
         {vista === 'tradicional' && 'Vista contable: cada operación (marca, o Repuestos/Taller/PyP por marca) recibe su parte de cada nivel por facturación: los gastos de la línea en la sede, la sede integral, los gastos del negocio, el área de marketing y los gastos generales. La participación y el impuesto a la renta solo se calculan para la empresa: no se dividen.'}
@@ -90,6 +92,24 @@ function TablaTradicional({ filas, part, ir, rej }: { filas: Tradicional[]; part
         <tr className="cas-gasto"><td className="c-rub">(−) Impuesto a la renta · 29.5 % (solo empresa)</td><td colSpan={6} /><td className="c-yr">{n0(ir[12])}</td><td /></tr>
         <tr className="cas-total"><td className="c-rub">Resultado del ejercicio</td><td colSpan={6} /><td className="c-yr">{n0(rej[12])}</td><td /></tr>
       </tbody>
+    </table></div>
+  )
+}
+
+function CuadroNegocio({ c }: { c: Cascada }) {
+  const { filas, global } = cuadroNegocios(c)
+  const cols = [...filas, global]
+  const R: [string, keyof typeof global, boolean][] = [['Volumen', 'vol', false], ['Facturación', 'fact', false], ['MB Final', 'mb', true], ['MC Final', 'mc', true], ['RO', 'ro', true], ['RON', 'ron', true], ['Resultado del ejercicio', 'rej', true]]
+  return (
+    <div className="sheet-wrap"><table className="sheet cas-t cas-cuadro">
+      <thead><tr><th className="c-rub">2027</th>{cols.map((x) => <th key={x.id} colSpan={2} className={x.id === 'global' ? 'c-yr' : ''}>{x.nombre}</th>)}</tr></thead>
+      <tbody>{R.map(([n, k, p]) => (
+        <tr key={k} className={k === 'ron' || k === 'rej' ? 'cas-total' : k === 'ro' || k === 'mc' ? 'cas-sub' : 'cas-op'}>
+          <td className="c-rub">{n}</td>
+          {cols.map((x) => { const v = x[k] as number; return [
+            <td key={x.id} className={x.id === 'global' ? 'c-yr' : ''}>{n0(v)}</td>,
+            <td key={x.id + 'p'} className={'muted' + (p && v < 0 ? ' malo' : '')}>{p ? pc(v, x.fact) : ''}</td>] })}
+        </tr>))}</tbody>
     </table></div>
   )
 }
