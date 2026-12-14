@@ -469,7 +469,7 @@ export default function Formatos() {
   // agrupaciones (FU-003) y tabla de personal; en FU-003 van arriba de la hoja, en los demás formatos debajo
   const armado = !datos || !conEnlaces || !cols ? null : <>
           {(fmt.id === 'FU-003' || fmt.id === 'FU-008-N') && hoja.id !== 'total' && <Agrupaciones grupos={conEnlaces.G ?? []} editable={puedeEditar}
-            proyectos={hoja.id === 'conceptos'} sedes={cat?.sedes} onCambio={(G, quitar) => {
+            proyectos={hoja.id === 'conceptos'} negocio={fmt.id === 'FU-008-N'} sedes={cat?.sedes} onCambio={(G, quitar) => {
               const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
               cambiar({ ...datos, G, M })
             }} />}

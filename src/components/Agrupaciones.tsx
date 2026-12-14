@@ -7,6 +7,8 @@ interface Props {
   editable: boolean
   /** hoja de conceptos de empresa: los conceptos de «Inversiones» son proyectos */
   proyectos?: boolean
+  /** hoja de gastos del negocio (FU-008-N) */
+  negocio?: boolean
   /** sedes para asignar cada concepto (vacío = General) */
   sedes?: string[]
   /** nuevas agrupaciones y las claves de conceptos borrados (para quitar sus montos) */
@@ -17,7 +19,7 @@ const nuevoId = (p: string) => p + Date.now().toString(36) + Math.random().toStr
 const enter = (e: KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()
 
 /** FU-003: agrupaciones y conceptos que arma cada área. Los montos se llenan en la hoja, en las filas amarillas. */
-export default function Agrupaciones({ grupos, editable, proyectos, sedes, onCambio }: Props) {
+export default function Agrupaciones({ grupos, editable, proyectos, negocio, sedes, onCambio }: Props) {
   const [borrar, setBorrar] = useState('')
   const set = (gs: Grupo[], quitar: string[] = []) => { setBorrar(''); onCambio(gs, quitar) }
   const renG = (gi: number, n: string) => set(grupos.map((g, i) => (i === gi ? { ...g, n } : g)))
@@ -36,8 +38,10 @@ export default function Agrupaciones({ grupos, editable, proyectos, sedes, onCam
   return (
     <div className="card stack agr">
       <div>
-        <h3>{proyectos ? 'Inversiones y otros conceptos' : 'Agrupaciones y conceptos del área'}</h3>
-        <p className="muted small">{proyectos
+        <h3>{proyectos ? 'Inversiones y otros conceptos' : negocio ? 'Agrupaciones y conceptos del negocio' : 'Agrupaciones y conceptos del área'}</h3>
+        <p className="muted small">{negocio
+          ? 'Personal sale siempre (de la tabla de personal). Vienen creadas Financieros, Provisiones, Inversiones del negocio y Otros: cámbiales el nombre, agrega o quita conceptos según el negocio. La sede de cada concepto es opcional («General» = todo el negocio). Los montos de cada mes se llenan en la hoja de abajo, en las filas amarillas.'
+          : proyectos
           ? 'Cada proyecto de inversión es un concepto de «Inversiones de empresa»: ponle el nombre del proyecto y llena su monto de cada mes en la hoja de abajo. Puedes crear otras agrupaciones si hace falta.'
           : 'Personal sale siempre (de la tabla de personal). Aquí creas las demás agrupaciones del área (por ejemplo, «Mantenimiento de sistemas») y sus conceptos (DMS, SAP…). Los montos de cada mes se llenan en la hoja de abajo, en las filas amarillas.'}</p>
       </div>
