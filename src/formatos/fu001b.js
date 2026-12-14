@@ -1,6 +1,7 @@
 // Motor de FU-001-B (Marketing), validado contra el Excel en 448 celdas. No editar los cálculos sin volver a validar.
 /* eslint-disable */
 import { costoPlan } from './personal.js';
+import { conFactores } from './factores';
 export const XB={ // valores del Excel FU-001-B (CUSCO · Hyundai; total = suma de ejemplo)
  marca:{P:{},M:{gas:[-25000.0,-22000.0,-24000.0,-26000.0,-25000.0,-23000.0,-27000.0,-28000.0,-25000.0,-26000.0,-30000.0,-32000.0,-24000.0],rec:[12250.0,11000.0,12000.0,13000.0,12500.0,11500.0,13500.0,14000.0,12500.0,13000.0,15000.0,16000.0,11500.0],kit:Array(13).fill(0)}},
  total:{T:[],P:{tc:3.4,hc:3.0,sueldo:-882.352941176,bono:0.1,lab:0.4,equipo:-55.0,agencias:-1500.0,software:-400.0,otros:-100.0,mob:-50.0,agua:-40.0},M:{viajes:[-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0,-300.0],atenc:[-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0,-100.0]},S:{gas:[-175000.0,-154000.0,-168000.0,-182000.0,-175000.0,-161000.0,-189000.0,-196000.0,-175000.0,-182000.0,-210000.0,-224000.0,-168000.0],rec:[85750.0,77000.0,84000.0,91000.0,87500.0,80500.0,94500.0,98000.0,87500.0,91000.0,105000.0,112000.0,80500.0],kit:Array(13).fill(0)}}
@@ -12,6 +13,7 @@ Object.keys(NEG_B).forEach(k=>{ XB[k]={P:{},M:{gas:Array(13).fill(0)}}; });
 // Canal Corporativo: igual que una hoja de marca (el canal se trata como una sede más), en blanco
 XB.corp={P:{},M:{gas:Array(13).fill(0),rec:Array(13).fill(0),kit:Array(13).fill(0)}};
 export function computeB(kind,P,m){
+  P=conFactores(P);
   const r={};
   if(NEG_B[kind]){ r.gas=-Math.abs(Number(m.gas)||0); r.eGas=r.gas;
     // referencia del negocio (llega enlazada, no se guarda): ingresos y volumen

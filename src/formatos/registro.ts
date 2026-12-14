@@ -12,7 +12,10 @@ export type Col = Record<string, number>
 /** Un puesto de la tabla de personal. fijo y monto en S/ al mes; val de % como fracción. */
 export type Puesto = {
   cargo: string; nombre?: string; fijo: number; tipo: 'ninguno' | 'pctMB' | 'pctPrima' | 'pctFijo' | 'monto'; val: number
-  desde: number; hasta: number; /** FU-003: sede del puesto ('' = General) */ sedeA?: string; pSede?: string; pDesde?: number; pResto?: number; rep?: 'auto' | Record<string, number>
+  desde: number; hasta: number
+  /** nivel de la cascada: '1' operación, '2a' línea en la sede, '2b' sede integral, '3' negocio, '4' empresa */
+  nivel?: string
+  /** FU-003: sede del puesto ('' = General) */ sedeA?: string; pSede?: string; pDesde?: number; pResto?: number; rep?: 'auto' | Record<string, number>
 }
 /** Base nacional (12 meses) para la hoja de línea y el prorrateo */
 export type BaseNac = { u: number[]; venta: number[]; mb: number[]; prima: Record<string, number[]>; partes: [string, number[]][] }

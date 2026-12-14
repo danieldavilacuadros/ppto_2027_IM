@@ -1,5 +1,6 @@
 // Motor de FU-001 (Unidades), copiado de la página validada contra el Excel v3. No editar los cálculos sin volver a validar.
 /* eslint-disable */
+import { conFactores } from './factores';
 export const XL={ // valores del Excel v3 (CUSCO · Hyundai)
   P:{ticket:16251,margen:0.06,cortes:-0.0015,fleteCli:8/1.18,fleteMarca:0,fleteCompra:0,interplaza:-0.0003,bonosPct:0.025,
      placaV:110/1.18,placaC:-95/1.18,ventasVend:18,sueldos:0,comPct:-0.14,incPct:-0.16,factorLab:0.4,equipoHC:-55,
@@ -9,6 +10,7 @@ export const XL={ // valores del Excel v3 (CUSCO · Hyundai)
      gpsN:-10830.50847457627,mokN:-3559.322033898305,glpN:-8135.593220338984,accN:-16740,mktG:-25000,recM:12250}
 };
 export function computeCol(P,m,ife){ // m = valores de un mes (o del histórico)
+  P=conFactores(P); // costo laboral y equipos: factores de empresa
   const r={}; const u=m.units;
   r.u=u; r.venta=P.ticket*u; r.mb1=r.venta*P.margen; r.costo=r.mb1-r.venta;
   r.cort=P.cortes*r.venta;

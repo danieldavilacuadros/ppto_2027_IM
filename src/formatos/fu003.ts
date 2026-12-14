@@ -51,11 +51,11 @@ export function calcular003(hoja: string, d: Datos): Col[] {
   const cols: Col[] = Array.from({ length: 12 }, () => ({}))
   if (hoja === 'area') {
     const T = (d.T ?? []) as Puesto[]
-    const pc = costoPlan(T, { lab: d.P.lab ?? 0.4, tc: d.P.tc ?? 3.4 }) as { fijo: number[]; vari: number[]; lab: number[] }
+    const pc = costoPlan(T, { tc: d.P.tc ?? 3.4 }) as { fijo: number[]; vari: number[]; lab: number[]; eq: number[] }
     for (let i = 0; i < 12; i++) {
       const hc = T.filter((f) => i >= (f.desde || 1) - 1 && i <= (f.hasta || 12) - 1).length
       const c = cols[i]
-      c.hc = hc; c.pfijo = pc.fijo[i]; c.pvari = pc.vari[i]; c.plab = pc.lab[i]; c.peq = -hc * (Number(d.P.eq) || 0)
+      c.hc = hc; c.pfijo = pc.fijo[i]; c.pvari = pc.vari[i]; c.plab = pc.lab[i]; c.peq = pc.eq[i]
       c.pers = c.pfijo + c.pvari + c.plab + c.peq
       c.total = c.pers
     }
@@ -118,10 +118,9 @@ export function porSede003(hoja: string, d: Datos): Record<string, number> {
   const suma = (k: string, v: number) => { out[k] = (out[k] ?? 0) + v }
   if (hoja === 'area') {
     const T = (d.T ?? []) as Puesto[]
-    const pc = costoPlan(T, { lab: d.P.lab ?? 0.4, tc: d.P.tc ?? 3.4 }) as { filas: { tot: number[] }[] }
+    const pc = costoPlan(T, { tc: d.P.tc ?? 3.4 }) as { filas: { tot: number[] }[] }
     T.forEach((f, i) => {
-      const meses = Math.max(0, Math.min(12, f.hasta || 12) - (f.desde || 1) + 1)
-      suma(f.sedeA ?? '', (pc.filas[i]?.tot ?? []).reduce((a, x) => a + x, 0) - meses * (Number(d.P.eq) || 0))
+      suma(f.sedeA ?? '', (pc.filas[i]?.tot ?? []).reduce((a, x) => a + x, 0))
     })
   }
   if (hoja === 'conceptos') suma('', Array.from({ length: 12 }, (_, i) => gasto(d.M.prov?.[i])).reduce((a, x) => a + x, 0))

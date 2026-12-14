@@ -1,5 +1,6 @@
 import { sb } from '../lib/supabase'
 import type { HojaBD } from './motor'
+import { cargarFactores } from '../formatos/factores'
 
 export const ANIO = 2027
 
@@ -10,6 +11,7 @@ export async function cargarDatosResumen(): Promise<DatosResumen> {
   const [{ data: hs, error: e1 }, { data: aj }] = await Promise.all([
     sb().from('hojas').select('formato, hoja, sede, alcance, datos').eq('anio', ANIO).range(0, 4999),
     sb().from('ajustes').select('valor').eq('clave', 'historico_2026').maybeSingle(),
+    cargarFactores(), // costo laboral y equipos por persona: factores de empresa
   ])
   if (e1) throw new Error(e1.message)
   // cuentas de gastos de sede del histórico 2026 (para precargar los consolidados que aún no se guardan)

@@ -7,6 +7,7 @@ import Permisos from './Permisos'
 import Cobertura from './Cobertura'
 import Areas from './Areas'
 import Avance from './Avance'
+import Factores from './Factores'
 
 export default function Configuracion() {
   const { cat, error: errCat } = useCatalogo()
@@ -27,6 +28,7 @@ export default function Configuracion() {
         <NavLink to="cobertura">Cobertura</NavLink>
         <NavLink to="areas">Áreas (FU-003)</NavLink>
         <NavLink to="avance">Avance y versión final</NavLink>
+        <NavLink to="factores">Factores de empresa</NavLink>
       </nav>
       {(errCat || cfg.error) && <p className="aviso err">No se pudo leer la configuración: {errCat || cfg.error}</p>}
       {!cat || cfg.cargando ? <p className="muted">Cargando…</p> : (
@@ -38,6 +40,7 @@ export default function Configuracion() {
           <Route path="cobertura" element={<Cobertura cfg={cfg} cat={cat} />} />
           <Route path="areas" element={<Areas cfg={cfg} cat={cat} />} />
           <Route path="avance" element={<Avance cfg={cfg} cat={cat} />} />
+          <Route path="factores" element={<Factores />} />
         </Routes>
       )}
     </section>

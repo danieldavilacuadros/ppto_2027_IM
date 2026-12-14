@@ -1,24 +1,27 @@
 import type { KeyboardEvent } from 'react'
 import type { Puesto } from '../formatos/registro'
 import { money, pct } from './Hoja'
+import { FACTORES, NIVELES } from '../formatos/factores'
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic']
 const TIPOS: [Puesto['tipo'], string][] = [['ninguno', 'Sin variable'], ['pctMB', '% del MB IF&E'], ['pctPrima', '% de primas netas'], ['pctFijo', '% del fijo (bono)'], ['monto', 'Monto fijo S/ al mes']]
 const TEXTO = {
   linea: ['Personal de línea (nacional)', 'Puestos que se cargan a toda la línea. El % del MB usa el MB IF&E nacional (sedes y Canal Corporativo); el % de primas usa las primas netas de seguros de las sedes, desde el mes en que se activa cada una.',
-    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral de la hoja (40 %, factor de toda la empresa por ahora). En el Total línea IF&E estos gastos se restan aparte y se prorratean a cada sede y al Corporativo según su participación en la facturación de vehículos (unidades × ticket sin IGV), mes a mes: criterio provisional hasta que Contabilidad defina uno. Solo la ven el gerente de línea y administración.'],
+    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). En el Total línea IF&E estos gastos se restan aparte y se prorratean a cada sede y al Corporativo según su participación en la facturación de vehículos (unidades × ticket sin IGV), mes a mes: criterio provisional hasta que Contabilidad defina uno. Solo la ven el gerente de línea y administración.'],
   sede: ['Personal compartido de la sede', 'Puestos que atienden a varias marcas y no se pueden asignar a una: caja, asistentes, movilizadores, calidad, supervisores. Los asesores F&I siguen arriba como headcount × sueldo. El % del MB usa el MB IF&E de la sede.',
-    'Montos en soles, con el costo laboral de la hoja. Automático: cada puesto se reparte entre las marcas de la sede según su facturación de vehículos del mes; a mano, los porcentajes deben sumar 100 %. Seguridad y limpieza de terceros siguen como montos mensuales. La tabla la ve quien ve la hoja de la sede.'],
+    'Montos en soles, con el costo laboral y los equipos por persona (factores de empresa). Automático: cada puesto se reparte entre las marcas de la sede según su facturación de vehículos del mes; a mano, los porcentajes deben sumar 100 %. Seguridad y limpieza de terceros siguen como montos mensuales. La tabla la ve quien ve la hoja de la sede.'],
   usede: ['Personal de sede', 'Jefe de sede, administración, caja, PDI, asistentes, movilizadores, calidad: los puestos que no son vendedores de una marca. El bono puede ser un % del fijo o un monto fijo mensual.',
-    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral (40 %, factor de toda la empresa por ahora). Automático: cada puesto se reparte entre las marcas de la sede según su facturación de vehículos del mes; a mano, los porcentajes deben sumar 100 %. La tabla la ve quien ve el consolidado de la sede: el jefe de sede y administración.'],
+    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Automático: cada puesto se reparte entre las marcas de la sede según su facturación de vehículos del mes; a mano, los porcentajes deben sumar 100 %. La tabla la ve quien ve el consolidado de la sede: el jefe de sede y administración.'],
   semi: ['Personal de Seminuevos', 'Coordinador, gerente comercial y demás puestos de Seminuevos que no son vendedores ni tasadores. El variable puede ser un % del MB 3 de Seminuevos, un % del fijo o un monto fijo mensual.',
-    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral (40 %, factor de toda la empresa por ahora). Suma a los gastos de la sede de Seminuevos.'],
+    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos de la sede de Seminuevos.'],
   area: ['Personal del área', 'Todos los puestos del área de backoffice: jefe, analistas, asistentes, practicantes. El headcount de cada mes sale de esta tabla (puestos activos entre «Desde» y «Hasta»). El bono puede ser un % del fijo o un monto fijo mensual.',
-    'Montos en soles: se pasan a dólares con el TC y se les suma la carga laboral de la hoja (40 % por defecto). El costo de equipos por trabajador se pone abajo, en la hoja, en la fila «Equipos por trabajador». La tabla la ve quien ve la hoja del área.'],
-  marketing: ['Personal del área de marketing', 'Jefe, analistas, diseño, community y demás puestos del área. El bono puede ser un % del fijo o un monto fijo mensual. Quien esté en la tabla no se cuenta en el headcount de arriba: si cargas a todo el equipo aquí, deja el headcount en 0 (los equipos por persona siguen usando el headcount).',
-    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral de la hoja (40 %, factor de toda la empresa por ahora). Suma a los gastos del área, que van a FU-003. La tabla la ve quien ve la hoja Marketing total.'],
+    'Montos en soles: se pasan a dólares con el TC y se les suma la carga laboral y los equipos por persona (factores de empresa); en la hoja salen en las filas «Carga laboral» y «Equipos por trabajador». La tabla la ve quien ve la hoja del área.'],
+  marketing: ['Personal del área de marketing', 'Jefe, analistas, diseño, community y demás puestos del área. El bono puede ser un % del fijo o un monto fijo mensual. Quien esté en la tabla no se cuenta en el headcount de arriba: si cargas a todo el equipo aquí, deja el headcount en 0 (los equipos de quienes están en la tabla ya van en la tabla).',
+    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos del área, que van a FU-003. La tabla la ve quien ve la hoja Marketing total.'],
 } as const
 const TIPOS_DE = { area: ['ninguno', 'pctFijo', 'monto'], linea: ['ninguno', 'pctMB', 'pctPrima', 'pctFijo', 'monto'], sede: ['ninguno', 'pctMB', 'pctFijo', 'monto'], marketing: ['ninguno', 'pctFijo', 'monto'], usede: ['ninguno', 'pctFijo', 'monto'], semi: ['ninguno', 'pctMB', 'pctFijo', 'monto'] } as const
+/** Nivel de la cascada que toma un puesto si no se elige otro. */
+export const NIVEL_DEFECTO = { linea: '3', sede: '2a', usede: '2a', semi: '2a', marketing: '3', area: '4' } as const
 const leer = (s: string) => { const v = parseFloat(String(s).replace(/,/g, '').replace('%', '')); return isFinite(v) ? v : 0 }
 const suma = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
@@ -51,7 +54,7 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
       {MESES.map((m, j) => <option key={m} value={j + 1}>{m}</option>)}
     </select>
   )
-  const nuevo: Puesto = { cargo: 'Nuevo puesto', nombre: '', fijo: 0, tipo: 'ninguno', val: 0, desde: 1, hasta: 12, ...(L ? {} : { rep: 'auto' as const }) }
+  const nuevo: Puesto = { cargo: 'Nuevo puesto', nombre: '', fijo: 0, tipo: 'ninguno', val: 0, desde: 1, hasta: 12, nivel: NIVEL_DEFECTO[tipo], ...(L ? {} : { rep: 'auto' as const }) }
 
   return (
     <div className="card stack tpers">
@@ -68,10 +71,10 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
       </div>
       <div className="sheet-wrap">
         <table className="sheet tpers-t">
-          <thead><tr><th>Cargo</th><th>Nombre (opcional)</th><th>Fijo mensual S/</th><th>Variable</th><th>Desde</th><th>Hasta</th>{S && <th>Sede</th>}
+          <thead><tr><th>Cargo</th><th>Nombre (opcional)</th><th>Fijo mensual S/</th><th>Variable</th><th>Desde</th><th>Hasta</th><th title="Nivel de la cascada al que va el costo del puesto">Nivel</th>{S && <th>Sede</th>}
             {!L && <th>Reparto por marca</th>}<th className="n">Costo 2027 US$</th>{editable && <th />}</tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={(L ? 8 : 9) + (S ? 1 : 0)} className="muted">Sin puestos todavía{editable ? ': usa «Agregar puesto».' : '.'}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={(L ? 9 : 10) + (S ? 1 : 0)} className="muted">Sin puestos todavía{editable ? ': usa «Agregar puesto».' : '.'}</td></tr>}
             {filas.map((f, i) => {
               const esPct = f.tipo === 'pctMB' || f.tipo === 'pctPrima' || f.tipo === 'pctFijo'
               const man = !!f.rep && typeof f.rep === 'object'
@@ -99,6 +102,8 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
                   </td>
                   <td>{selMes(f.desde || 1, (n) => set(i, { desde: n }), 'Desde')}</td>
                   <td>{selMes(f.hasta || 12, (n) => set(i, { hasta: n }), 'Hasta')}</td>
+                  <td><select className="cin borde" value={f.nivel ?? NIVEL_DEFECTO[tipo]} disabled={!editable} aria-label={`Nivel de ${f.cargo}`} onChange={(e) => set(i, { nivel: e.target.value })}>
+                    {NIVELES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></td>
                   {S && <td><select className="cin borde" value={f.sedeA ?? ''} disabled={!editable} aria-label={`Sede de ${f.cargo}`} onChange={(e) => set(i, { sedeA: e.target.value })}>
                     <option value="">General</option>{sedes!.map((sd) => <option key={sd} value={sd}>{sd.charAt(0) + sd.slice(1).toLowerCase()}</option>)}</select></td>}
                   {!L && <td>
@@ -118,7 +123,7 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
               )
             })}
           </tbody>
-          <tfoot><tr><td colSpan={(L ? 6 : 7) + (S ? 1 : 0)}>Total de la tabla (fijo + variable + costo laboral)</td><td className="n">{costo ? money(suma(costo.tot)) : ''}</td>{editable && <td />}</tr></tfoot>
+          <tfoot><tr><td colSpan={(L ? 7 : 8) + (S ? 1 : 0)}>Total de la tabla (fijo + variable + costo laboral {pct(FACTORES.lab)} + equipos US$ {FACTORES.eq} por persona al mes)</td><td className="n">{costo ? money(suma(costo.tot)) : ''}</td>{editable && <td />}</tr></tfoot>
         </table>
       </div>
       {!L && costo && Object.keys(costo.marcas).length > 0 && (

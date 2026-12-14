@@ -6,6 +6,7 @@ import Hoja, { entero, money, pct } from '../components/Hoja'
 import { VerComoSelector } from '../components/VerComo'
 import TablaPersonal, { type CostoPlan } from '../components/TablaPersonal'
 import { costoPlan, columnsA } from '../formatos/fu001a.js'
+import { useFactores, cargarFactores } from '../formatos/factores'
 import { computeS } from '../formatos/fu004s.js'
 import { compute002 } from '../formatos/fu002.js'
 import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type Fila, type HojaFila, type Puesto } from '../formatos/registro'
@@ -123,6 +124,7 @@ export default function Formatos() {
     setDatos(null); setEnlazado({}); setNota(''); setHist(null); setFuentes(null)
     if (!sedeOk || (hoja.alcance === 'marca' && !marcaOk) || (hoja.alcance === 'area' && !areaOk)) return
     setFin(null); setConfFin(false)
+    await cargarFactores()
     const { data } = await sb().from('hojas').select('datos, finalizado, finalizado_en')
       .match({ formato: fmt.id, hoja: hoja.id, sede: sedeClave, alcance, anio: ANIO }).maybeSingle()
     const base = fmt.ejemplo(hoja.id)
@@ -422,7 +424,11 @@ export default function Formatos() {
       M: { ...fuentes.a.M, units: [...(datos.M.units ?? []).slice(0, 12), fuentes.a.M.units?.[12] ?? 0] } } : null
     return enlacesHacia001(a, fuentes.b, ife)
   }, [fuentes, datos, enlazado, ife])
-  const conEnlaces: Datos | null = datos && datosDe === clave ? { ...datos, M: { ...datos.M, ...enlaces } } : null
+  // factores de empresa (costo laboral y equipos por persona): al cargarse o cambiar, se recalcula la hoja
+  const fv = useFactores()
+  const conEnlaces: Datos | null = useMemo(() => datos && datosDe === clave ? { ...datos, M: { ...datos.M, ...enlaces } } : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [datos, datosDe, clave, enlaces, fv])
   const cols = useMemo(() => {
     if (!conEnlaces) return null
     let c = fmt.calcular(hoja.id, conEnlaces, ife)

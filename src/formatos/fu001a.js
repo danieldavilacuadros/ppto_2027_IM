@@ -2,6 +2,7 @@
 // de la proyección 2027 (Libro2): comisiones como % del ticket y N° redondeado mes a mes. No editar sin volver a validar.
 /* eslint-disable */
 import { costoPlan } from './personal.js';
+import { conFactores } from './factores';
 export { costoPlan };
 export const XA={ // valores del Excel FU-001-A (CUSCO · Hyundai; sede = suma de marcas de ejemplo)
  marca:{P:{ticket:16251.0,credFin:0.8,credCom:0.015,segPrima:0.035,segPct:0.18,fonFin:0.9,fonPct:0.009,gpsV:254.237288136,gpsC:-180.508474576,mokV:118.644067797,mokC:-59.3220338983,glpV:720.338983051,glpC:-677.966101695,accT:168.0,accC:-0.8},M:{units:[120.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0,120.0],pCred:[0.177152317881,0.181956652619,0.186760987357,0.191565322095,0.196369656833,0.201173991571,0.205978326309,0.210782661048,0.215586995786,0.220391330524,0.225195665262,0.23,0.177152317881],pSeg:[0.0993377483444,0.103943407586,0.108549066827,0.113154726069,0.11776038531,0.122366044551,0.126971703793,0.131577363034,0.136183022276,0.140788681517,0.145394340759,0.15,0.0993377483444],pFon:[0.0115894039735,0.019626730885,0.0276640577965,0.035701384708,0.0437387116195,0.051776038531,0.0598133654425,0.067850692354,0.0758880192655,0.083925346177,0.0919626730885,0.1,0.0115894039735],pGps:[0.372516556291,0.384105960265,0.395695364238,0.407284768212,0.418874172185,0.430463576159,0.442052980132,0.453642384106,0.465231788079,0.476821192053,0.488410596026,0.5,0.372516556291],pMok:[0.254966887417,0.277242624925,0.299518362432,0.32179409994,0.344069837447,0.366345574955,0.388621312462,0.41089704997,0.433172787477,0.455448524985,0.477724262492,0.5,0.254966887417],pGlp:[0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05]}},
@@ -14,6 +15,7 @@ export const LEAF=['u','venta','prima','nCred','cCred','nSeg','cSeg','nFon','cFo
 const PEN=[['pCred','nCred'],['pSeg','nSeg'],['pFon','nFon'],['pGps','nGps'],['pMok','nMok'],['pGlp','nGlp']];
 // kind: marca | sede | corp · m: valores de una columna · c: 0-11 meses, 12 histórico
 export function computeA(kind,P,m,ife,c){
+  P=conFactores(P);
   const r={};
   if(kind==='sede'){ LEAF.forEach(k=>r[k]=m['s_'+k]); r.prima=Number(r.prima)||0; }
   else{
@@ -263,7 +265,7 @@ export function lineaA(st,B){
   const P=st.P, M=st.M, pc=costoPlan(st.T,{mb:B.mb,prima:B.prima,lab:P.lab,tc:P.tc}), out=[];
   for(let c=0;c<12;c++){
     const r={u:B.u[c],venta:B.venta[c],mb:B.mb[c],prima:Object.values(B.prima).reduce((a,x)=>a+(x[c]||0),0)};
-    r.pFijo=pc.fijo[c]; r.pVar=pc.vari[c]; r.pLab=pc.lab[c]; r.personal=pc.tot[c];
+    r.pFijo=pc.fijo[c]; r.pVar=pc.vari[c]; r.pLab=pc.lab[c]; r.pEq=pc.eq[c]; r.personal=pc.tot[c];
     r.otros=Number(P.otros)||0; r.oper=r.otros; r.agua=Number(P.agua)||0; r.tienda=r.agua;
     r.viajes=Number(M.viajes&&M.viajes[c])||0; r.atenc=Number(M.atenc&&M.atenc[c])||0; r.repr=r.viajes+r.atenc;
     r.glin=r.personal+r.oper+r.tienda+r.repr;
@@ -295,6 +297,7 @@ export function rowsLinea(){
     ['pFijo','Sueldos fijos','c',null,null,{ind:1,src:'Tabla de personal'}],
     ['pVar','Comisiones y bonos','c',null,null,{ind:1,src:'Tabla de personal'}],
     ['pLab','Costo laboral','c',null,{k:'lab',f:'pct',e:1,note:'Factor empresa sobre fijo + variable'},{ind:1}],
+    ['pEq','Equipos por trabajador','c',null,null,{ind:1,src:'Tabla de personal',note:'Factor empresa: US$ por persona activa al mes'}],
     ['oper','Gestión de operación','g'],
     ['otros','Otros, imprevistos','c',null,{k:'otros',f:'num',e:1,note:'Monto mensual (US$, en negativo)'},{ind:1}],
     ['tienda','Gestión de tienda','g'],

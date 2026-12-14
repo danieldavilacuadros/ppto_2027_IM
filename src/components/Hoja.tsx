@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { Col, Datos, Fila, FormatoDef } from '../formatos/registro'
+import { valorEmpresa } from '../formatos/factores'
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic']
 const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
@@ -82,7 +83,9 @@ export default function Hoja({ fmt, hoja, datos, cols, ife, editable, nivel, vin
             return (
               <tr key={idx} className={cls} data-l={fmt.nivel(f)}>
                 <td className="c-rub"><div className="rub"><i>{x || ''}</i><span><em>{lab}</em> {tag}{nota && <small>{nota}</small>}</span></div></td>
-                <td className="c-sup">{sup ? ((sup.e || abiertos?.has(sup.k)) && editable
+                <td className="c-sup">{sup ? (valorEmpresa(sup.k) !== undefined
+                  ? <span className="fix" title="Factor de empresa: lo cambia administración en Configuración › Factores de empresa">{supFijo(valorEmpresa(sup.k)!, sup.f)}</span>
+                  : (sup.e || abiertos?.has(sup.k)) && editable
                   ? <><input className="inp" key={'p' + sup.k + datos.P[sup.k]} defaultValue={supTxt(datos.P[sup.k], sup.f)} inputMode="decimal" aria-label={`${lab}: supuesto`}
                       onBlur={(e) => setP(sup.k, sup.f, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />{sup.f === 'pct' && ' %'}</>
                   : <span className="fix">{supFijo(datos.P[sup.k] ?? 0, sup.f)}</span>) : null}</td>

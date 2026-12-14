@@ -4,6 +4,7 @@
 // tasadores en las cargas de todos los meses, reparaciones sobre el ingreso de cada mes y costo laboral en la tabla.
 /* eslint-disable */
 import { costoPlan } from './personal.js';
+import { conFactores } from './factores';
 import { GS, GRUPOS } from './fu001sede.js';
 
 const Z13=()=>Array(13).fill(0), R13=(a)=>[...Array(12).fill(a),0];
@@ -53,7 +54,7 @@ function sede(r,st,i,plan){
 }
 /** [12 meses, año, histórico (vacío por ahora)] */
 export function computeS(st){
-  const P=st.P, months=[];
+  const P=conFactores(st.P), months=[];
   for(let i=0;i<12;i++){ const m={}; for(const k in st.M) m[k]=st.M[k][i]; months.push(linea(P,m)); }
   const pc=costoPlan(st.T||[],{mb:months.map(r=>r.mb3),lab:P.lab,tc:P.tc});
   months.forEach((r,i)=>sede(r,st,i,pc.tot[i]));
