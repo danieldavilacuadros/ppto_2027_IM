@@ -13,7 +13,7 @@ const sum = (...ss: (Serie | undefined)[]): Serie => { const r = Z(); ss.forEach
 
 /** Fila de una vista: valores de 12 meses + año. tipo marca el estilo. */
 export interface FilaC { id: string; nombre: string; v: Serie; tipo: 'op' | 'gasto' | 'sub' | 'total' | 'sec'; nivel?: string; fact?: Serie }
-export interface Tradicional { id: string; sede: string; negocio: string; nombre: string; vol: Serie; mb: Serie; fact: Serie; c1: Serie; c2a: Serie; c2b: Serie; c3: Serie; c4: Serie; ron: Serie }
+export interface Tradicional { id: string; sede: string; negocio: string; nombre: string; vol: Serie; mb: Serie; fact: Serie; split?: Pieza['ifeSplit']; c1: Serie; c2a: Serie; c2b: Serie; c3: Serie; c4: Serie; ron: Serie }
 export interface Cascada {
   porSede: FilaC[]; porNegocio: FilaC[]; tradicional: Tradicional[]
   niveles: { c1: Serie; c2a: Serie; c2b: Serie; c3: Serie; c4: Serie; ron: Serie; part: Serie; ir: Serie; rej: Serie }
@@ -104,7 +104,7 @@ export function calcularCascada(b: Base): Cascada {
   const tradicional: Tradicional[] = ops.map((p, k) => {
     const t3 = sum(p.c3, porFact(area, p.fact)), t4 = porFact(c4, p.fact)
     const nombre = [titulo(sedeCascada(p)), NOM_NEG[p.negocio], p.marca, p.sub ? SUB[p.sub] ?? p.sub : null].filter(Boolean).join(' · ')
-    return { id: 't' + k, sede: sedeCascada(p), negocio: p.negocio, nombre, vol: p.vol ?? Z(), mb: p.mb ?? Z(), fact: p.fact ?? Z(), c1: p.c1 ?? Z(), c2a: p.c2a ?? Z(), c2b: p.c2b ?? Z(), c3: t3, c4: t4,
+    return { id: 't' + k, sede: sedeCascada(p), negocio: p.negocio, nombre, vol: p.vol ?? Z(), mb: p.mb ?? Z(), fact: p.fact ?? Z(), split: p.ifeSplit, c1: p.c1 ?? Z(), c2a: p.c2a ?? Z(), c2b: p.c2b ?? Z(), c3: t3, c4: t4,
       ron: sum(p.c1, p.c2a, p.c2b, t3, t4) }
   }).sort((a, c) => ordenS(a.sede) - ordenS(c.sede) || ORDEN_NEG.indexOf(a.negocio) - ORDEN_NEG.indexOf(c.negocio) || a.nombre.localeCompare(c.nombre, 'es'))
   if (Math.abs(sinRep) > 0.5 && tradicional.length) { const t = tradicional[0]; t.c4[12] += sinRep; t.ron[12] += sinRep }
@@ -131,7 +131,24 @@ export function cuadroNegocios(c: Cascada): { filas: CuadroNeg[]; global: Cuadro
     return { id, nombre, vol: s((x) => x.vol[12]), fact: s((x) => x.fact[12]), mb: s((x) => x.mb[12]), mc: s((x) => x.c1[12]),
       ro: s((x) => x.c1[12] + x.c2a[12] + x.c2b[12]), ron, rej: ron * tasa }
   }
-  const filas = ORDEN_NEG.filter((n) => t.some((x) => x.negocio === n)).map((n) => fila(n, NOM_NEG[n], t.filter((x) => x.negocio === n)))
+  const filas: CuadroNeg[] = []
+  for (const n of ORDEN_NEG.filter((n) => t.some((x) => x.negocio === n))) {
+    const ts = t.filter((x) => x.negocio === n)
+    if (n !== 'ife' || !ts.some((x) => x.split)) { filas.push(fila(n, NOM_NEG[n], ts)); continue }
+    // IF&E: intermediación financiera y equipamiento; los gastos (niveles 2a a 4) se reparten entre ambos por facturación
+    const parte = (k: 'IF' | 'Eq'): CuadroNeg => {
+      let vol = 0, fact = 0, mb = 0, ro = 0, ron = 0
+      for (const x of ts) {
+        const sp = x.split; if (!sp) continue
+        const f = k === 'IF' ? sp.factIF[12] : sp.factEq[12], m = k === 'IF' ? sp.mbIF[12] : sp.mbEq[12]
+        const sh = x.fact[12] ? f / x.fact[12] : 0.5
+        vol += k === 'IF' ? sp.volIF[12] : sp.volEq[12]; fact += f; mb += m
+        ro += m + sh * (x.c2a[12] + x.c2b[12]); ron += m + sh * (x.c2a[12] + x.c2b[12] + x.c3[12] + x.c4[12])
+      }
+      return { id: 'ife' + k, nombre: k === 'IF' ? 'Intermediación financiera' : 'Equipamiento', vol, fact, mb, mc: mb, ro, ron, rej: ron * tasa }
+    }
+    filas.push(parte('IF'), parte('Eq'))
+  }
   const global = fila('global', 'Global', t); global.rej = c.niveles.rej[12]
   return { filas, global, tasa }
 }

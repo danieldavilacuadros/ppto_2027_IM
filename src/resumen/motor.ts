@@ -73,6 +73,8 @@ export interface Pieza {
   c2b?: Serie
   /** nivel 3: gastos nacionales del negocio (gastos de línea de IF&E, Gastos del negocio, área de marketing) */
   c3?: Serie
+  /** IF&E: intermediación financiera y equipamiento por separado (volumen, facturación y MB) */
+  ifeSplit?: { volIF: Serie; volEq: Serie; factIF: Serie; factEq: Serie; mbIF: Serie; mbEq: Serie }
 }
 export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean; est: Estructura
   /** columnas de FU-001 de cada sede × marca (12 meses, año, histórico), para Ratios */
@@ -226,7 +228,9 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
       piezas.push(u)
       if (m.a) rat.ife.push({ sede: x.sede, marca: m.marca, cols: m.a, ex: { _carga: carga[12] } })
       if (!ife) piezas.push({ sede: x.sede, marca: m.marca, negocio: 'ife', vol: m.a ? de(m.a, ops) : Z(), fact: m.a ? de(m.a, ingA) : Z(),
-        mb: m.a ? de(m.a, 'mb') : Z(), mc: sum(m.a ? de(m.a, 'mb') : Z(), carga), c1: m.a ? de(m.a, 'mb') : Z(), c3: cargaLin })
+        mb: m.a ? de(m.a, 'mb') : Z(), mc: sum(m.a ? de(m.a, 'mb') : Z(), carga), c1: m.a ? de(m.a, 'mb') : Z(), c3: cargaLin,
+        ifeSplit: m.a ? { volIF: de(m.a, ops), volEq: de(m.a, (c) => (Number(c.nGps) || 0) + (Number(c.nMok) || 0) + (Number(c.nGlp) || 0)),
+          factIF: de(m.a, 'IF'), factEq: de(m.a, 'eqp'), mbIF: de(m.a, 'IF'), mbEq: de(m.a, 'equip') } : undefined })
     }
     const sc = semi.get(x.sede)
     if (sc) piezas.push({ sede: x.sede, marca: null, negocio: 'semi', vol: de(sc, 'u'), fact: de(sc, 'fact'), mb: de(sc, 'mb3'), mc: de(sc, 'mc'), gs: de(sc, 'gsede') })
