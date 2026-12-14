@@ -14,7 +14,7 @@ import { filas001DesdeHistorico, promedioMensual } from '../formatos/historico'
 import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
 import Agrupaciones from '../components/Agrupaciones'
 import { cargarDatosResumen } from '../resumen/cargar'
-import { calcularBase, agrupar } from '../resumen/motor'
+import { calcularBase, agrupar, factLineasSede } from '../resumen/motor'
 import { impuestos, porSede003 } from '../formatos/fu003'
 
 const ANIO = 2027
@@ -301,6 +301,12 @@ export default function Formatos() {
     } else if (fmt.id === 'FU-004-S') {
       const hb = await hojasMktB(['semi'], sedeOk)
       enl = { mktB: gasMktB(hb[0]?.datos) }
+    } else if (fmt.id === 'FU-007-S' && cat) {
+      // Sede integral: facturación de Unidades, IF&E y Posventa en la sede (motor del Resumen), para el reparto de referencia
+      const base = await cargarDatosResumen()
+      const b = calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, ife)
+      d.LN = factLineasSede(b.piezas, sedeOk)
+      nt = d.LN.length ? `Líneas que comparten el local: ${d.LN.map((l) => l.nombre).join(', ')} · IF&E ${ife ? 'integrado' : 'independiente'}` : 'Aún no hay líneas con facturación en esta sede'
     } else if (fmt.id === 'FU-002' && hoja.id === 'sede') {
       // Consolidado de Posventa por sede: hojas de Repuestos, Taller y PyP de todas las marcas (con su marketing de FU-001-B)
       const [hb, { data: subs }] = await Promise.all([
@@ -467,7 +473,7 @@ export default function Formatos() {
               const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
               cambiar({ ...datos, G, M })
             }} />}
-          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : fmt.id === 'FU-002' ? 'posv' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
+          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : fmt.id === 'FU-002' ? 'posv' : fmt.id === 'FU-007-S' ? 'sedeint' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
             marcas={(conEnlaces.V ?? []).map((v) => v.marca)} tc={conEnlaces.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
             sedes={fmt.id === 'FU-003' ? cat?.sedes : undefined}
             onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}

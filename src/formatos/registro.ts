@@ -7,6 +7,7 @@ import { XS, computeS, rowsS } from './fu004s.js'
 import { XLUB, computeL, rowsL } from './fu006l.js'
 import { X002, compute002, rows002, X002S, computeSede002, rowsSede002 } from './fu002.js'
 import { ejemplo003, filas003, calcular003 } from './fu003'
+import { XSI, computeSI, rowsSI } from './fu007s.js'
 
 export type Col = Record<string, number>
 /** Un puesto de la tabla de personal. fijo y monto en S/ al mes; val de % como fracción. */
@@ -29,6 +30,8 @@ export type Datos = {
   B?: BaseNac
   /** FU-001 sede: columnas de cada hoja de marca de la sede (no se guarda) */
   X?: { marca: string; cols: Col[]; ifeMb?: number[] }[]
+  /** FU-007-S: facturación de cada línea que comparte el local de la sede (no se guarda) */
+  LN?: { linea: string; nombre: string; fact: number[] }[]
   /** FU-002 sede: hojas de Repuestos, Taller y PyP de cada marca de la sede (no se guarda) */
   PV?: { marca: string; subs: { sub: string; cols: Col[] }[] }[]
   /** FU-001 sede: gastos del consolidado de IF&E de la sede, 12 meses (no se guarda) */
@@ -51,9 +54,9 @@ export type Fila = [string, string, string, number?, (Sup | null)?, Extra?]
 export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos' | 'mis'
 export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[] }
 export interface FormatoDef {
-  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L'
+  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L' | 'FU-007-S'
   nombre: string
-  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa'
+  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa' | 'sedeint'
   /** sedes donde existe el formato (por defecto todas) */
   sedes?: string[]
   hojas: HojaDef[]
@@ -252,7 +255,22 @@ const FU003: FormatoDef = {
     : [['Provisión y tipo de cambio', 'cfix', 'money'], ['Total conceptos e inversiones', 'total', 'money']],
 }
 
-export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU006L]
+// ───────── FU-007-S ─────────
+const FU007S: FormatoDef = {
+  id: 'FU-007-S', nombre: 'Sede integral', linea: 'sedeint', sedes: ['AREQUIPA', 'CUSCO', 'JULIACA', 'ICA', 'TRUJILLO', 'PIURA'],
+  hojas: [
+    { id: 'sede', nombre: 'Sede integral', alcance: 'sede', descripcion: 'Una hoja por sede con los costos comunes del local: alquiler, depreciación del local, reparación, luz, agua, teléfono, vigilancia, limpieza, arbitrios y seguros, más el personal compartido (jefe de sede y otros) en la tabla de personal. Se restan una sola vez en la sede y llevan al RO de la sede. Participan Unidades, IF&E y Posventa; Seminuevos, Canal Corporativo y Lubricantes cargan sus propios costos de local. Abajo, el reparto de referencia por facturación (vista tradicional).' },
+  ],
+  ejemplo: () => copia(XSI as Datos),
+  filas: (_h, d) => rowsSI((d?.LN ?? []).map((l) => [l.linea, l.nombre])) as Fila[],
+  calcular: (_h, d) => computeSI(d, d.LN ?? []) as unknown as Col[],
+  tablaPersonal: () => true,
+  nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
+  pct: ([id, , , , , ex = {}], c) => ex.part ? c[id] : c[id] / (c.fact || 1),
+  kpis: () => [['Facturación de las líneas', 'fact', 'money'], ['Personal compartido', 'plan', 'money'], ['Gastos de la sede integral', 'gsi', 'money']],
+}
+
+export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU006L, FU007S]
 
 // ───────── Enlaces entre formatos ─────────
 const SUMA13 = (arrs: number[][]) => Array.from({ length: 13 }, (_, i) => arrs.reduce((a, x) => a + (x[i] || 0), 0))

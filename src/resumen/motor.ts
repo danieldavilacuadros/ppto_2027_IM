@@ -6,6 +6,7 @@ import { XU, GS, computeSede, gastosDesdeHistorico } from '../formatos/fu001sede
 import { XS, computeS } from '../formatos/fu004s.js'
 import { XLUB, computeL } from '../formatos/fu006l.js'
 import { X002, compute002, X002S, computeSede002 } from '../formatos/fu002.js'
+import { XSI, computeSI, LINEAS_SI } from '../formatos/fu007s.js'
 import { estructura, impuestos, type Estructura } from '../formatos/fu003'
 
 export type Serie = number[] // 13: ene…dic, año
@@ -249,10 +250,31 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   piezas.push({ sede: null, marca: null, negocio: 'lub', vol: de(lubC, 'barr'), fact: de(lubC, 'fact'), mb: de(lubC, 'mb3'), mc: de(lubC, 'mc'), gs: de(lubC, 'gest') })
   if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', vol: de(corpC, ops), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')) })
   if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area })
+  // Sede integral (FU-007-S, nivel 2b): costos comunes del local. Mientras la cascada no tenga su propio nivel en el
+  // Resumen, se reparten a las piezas de Unidades, IF&E y Posventa de la sede por su facturación del mes.
+  for (const si of por('FU-007-S', 'sede')) {
+    const ps = piezas.filter((p) => p.sede === si.sede && LINEAS_SI.some(([l]) => l === p.negocio))
+    const c = computeSI(completar(copia(XSI as Datos), si.datos), factLineasSede(piezas, si.sede)) as unknown as Col[]
+    const extra = new Map<Pieza, Serie>(ps.map((p) => [p, Z()]))
+    for (let i = 0; i < 12; i++) {
+      const ft = ps.reduce((a, p) => a + (Number(p.fact?.[i]) || 0), 0)
+      if (!ft) continue
+      ps.forEach((p) => { const e = extra.get(p)!; e[i] = (Number(c[i].gsi) || 0) * (Number(p.fact?.[i]) || 0) / ft; e[12] += e[i] })
+    }
+    ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)) })
+    if (!ps.length && Math.abs(Number(c[12].gsi) || 0) > 0.5) avisos.push(`Sede integral de ${si.sede}: no hay líneas con facturación para repartirla.`)
+  }
   const marcas = [...new Set(porSede.flatMap((x) => x.marcas.map((m) => m.marca)))].sort((a, b) => om(a) - om(b))
   const est = estructura(hojas.filter((x) => x.formato === 'FU-003') as { hoja: string; alcance: string; datos: Partial<Datos> | null }[])
   const u001 = porSede.flatMap((x) => x.marcas.map((m) => ({ sede: x.sede, marca: m.marca, cols: m.u })))
   return { piezas, avisos, sedes, marcas, ife, est, u001, rat }
+}
+
+/** Facturación de cada línea que comparte el local de la sede (Unidades, IF&E, Posventa), 12 meses, para la sede integral. */
+export function factLineasSede(piezas: Pieza[], sede: string): { linea: string; nombre: string; fact: number[] }[] {
+  return (LINEAS_SI as [string, string][]).map(([l, n]) => ({ linea: l, nombre: n,
+    fact: sum(...piezas.filter((p) => p.sede === sede && p.negocio === l).map((p) => p.fact)).slice(0, 12) }))
+    .filter((x) => x.fact.some((v) => v))
 }
 
 export const NEGOCIOS: Record<string, string> = { unidades: 'Unidades', ife: 'IF&E', posv: 'Posventa', semi: 'Seminuevos', lub: 'Lubricantes', corp: 'Canal Corporativo' }
