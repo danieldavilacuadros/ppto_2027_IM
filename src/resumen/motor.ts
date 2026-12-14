@@ -64,6 +64,15 @@ export interface Pieza {
   mc?: Serie
   /** gastos de la sede que le tocan (reparto por facturación) */
   gs?: Serie
+  // ── cascada (siempre c1 + c2a + c2b + c3 = mc + gs): ver finalizarNiveles
+  /** nivel 1: margen de contribución de la operación (sin cargas de sede ni de línea) */
+  c1?: Serie
+  /** nivel 2a: gastos de la línea en la sede */
+  c2a?: Serie
+  /** nivel 2b: sede integral (costos comunes del local) */
+  c2b?: Serie
+  /** nivel 3: gastos nacionales del negocio (gastos de línea de IF&E, Gastos del negocio, área de marketing) */
+  c3?: Serie
 }
 export interface Base { piezas: Pieza[]; avisos: string[]; sedes: string[]; marcas: string[]; ife: boolean; est: Estructura
   /** columnas de FU-001 de cada sede × marca (12 meses, año, histórico), para Ratios */
@@ -194,7 +203,8 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   for (const x of porSede) {
     const r = x.res
     // gastos de IF&E de la sede + su parte de los gastos de línea: en integrado van a Unidades, en independiente a IF&E
-    const ifeCarga = sum(x.aSede ? de(x.aSede, 'gastos') : Z(), lineaDe(x.sede))
+    const ifeSede = x.aSede ? de(x.aSede, 'gastos') : Z(), ifeLin = lineaDe(x.sede)
+    const ifeCarga = sum(ifeSede, ifeLin)
     // gastos de la sede que le tocan a cada marca (sin la parte de IF&E que computeSede reparte junto, por margen de IF&E);
     // si la tabla de personal no reparte el 100 % (porcentajes a mano), el saldo se reparte por facturación para que cuadre con la sede
     const gsM = new Map<string, Serie>(), saldo = Z()
@@ -206,16 +216,17 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
     for (let i = 0; i < 12; i++) { saldo[i] = (Number(r[i]?.gsede) || 0) - x.marcas.reduce((a, m) => a + gsM.get(m.marca)![i], 0); saldo[12] += saldo[i] }
     if (Math.abs(saldo[12]) > 1) avisos.push(`${x.sede}: ${Math.round(Math.abs(saldo[12])).toLocaleString('es-PE')} de la tabla de personal de sede no estaban repartidos entre sus marcas (porcentajes a mano que no suman 100 %); se repartieron por facturación.`)
     for (const m of x.marcas) {
-      const carga = parteIfe(x, m, ifeCarga)
+      const carga = parteIfe(x, m, ifeCarga), cargaLin = parteIfe(x, m, ifeLin)
       const sal = parte(x, m, saldo)
       const gs = Z()
       for (let i = 0; i < 12; i++) { gs[i] = gsM.get(m.marca)![i] + sal[i]; gs[12] += gs[i] }
       const u: Pieza = { sede: x.sede, marca: m.marca, negocio: 'unidades', vol: de(m.u, 'u'), fact: de(m.u, 'venta'), mb: de(m.u, 'mb3'), mc: de(m.u, 'mc'), gs }
-      if (ife) { u.fact = sum(u.fact, m.a ? de(m.a, ingA) : Z()); u.mc = sum(u.mc, carga) }
+      u.c1 = de(m.u, 'mc')
+      if (ife) { u.fact = sum(u.fact, m.a ? de(m.a, ingA) : Z()); u.mc = sum(u.mc, carga); u.c3 = cargaLin }
       piezas.push(u)
       if (m.a) rat.ife.push({ sede: x.sede, marca: m.marca, cols: m.a, ex: { _carga: carga[12] } })
       if (!ife) piezas.push({ sede: x.sede, marca: m.marca, negocio: 'ife', vol: m.a ? de(m.a, ops) : Z(), fact: m.a ? de(m.a, ingA) : Z(),
-        mb: m.a ? de(m.a, 'mb') : Z(), mc: sum(m.a ? de(m.a, 'mb') : Z(), carga) })
+        mb: m.a ? de(m.a, 'mb') : Z(), mc: sum(m.a ? de(m.a, 'mb') : Z(), carga), c1: m.a ? de(m.a, 'mb') : Z(), c3: cargaLin })
     }
     const sc = semi.get(x.sede)
     if (sc) piezas.push({ sede: x.sede, marca: null, negocio: 'semi', vol: de(sc, 'u'), fact: de(sc, 'fact'), mb: de(sc, 'mb3'), mc: de(sc, 'mc'), gs: de(sc, 'gsede') })
@@ -248,8 +259,8 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   rat.lub.push({ sede: null, marca: null, cols: lubC })
   for (const [sd, c] of semi) rat.semi.push({ sede: sd, marca: null, cols: c })
   piezas.push({ sede: null, marca: null, negocio: 'lub', vol: de(lubC, 'barr'), fact: de(lubC, 'fact'), mb: de(lubC, 'mb3'), mc: de(lubC, 'mc'), gs: de(lubC, 'gest') })
-  if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', vol: de(corpC, ops), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')) })
-  if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area })
+  if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', vol: de(corpC, ops), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')), c1: de(corpC, 'mc'), c3: lineaDe('corp') })
+  if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area, c1: Z(), c3: area })
   // Sede integral (FU-007-S, nivel 2b): costos comunes del local. Mientras la cascada no tenga su propio nivel en el
   // Resumen, se reparten a las piezas de Unidades, IF&E y Posventa de la sede por su facturación del mes.
   for (const si of por('FU-007-S', 'sede')) {
@@ -261,7 +272,7 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
       if (!ft) continue
       ps.forEach((p) => { const e = extra.get(p)!; e[i] = (Number(c[i].gsi) || 0) * (Number(p.fact?.[i]) || 0) / ft; e[12] += e[i] })
     }
-    ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)) })
+    ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)); p.c2b = sum(p.c2b, extra.get(p)) })
     if (!ps.length && Math.abs(Number(c[12].gsi) || 0) > 0.5) avisos.push(`Sede integral de ${si.sede}: no hay líneas con facturación para repartirla.`)
   }
   // Gastos del negocio (FU-008-N, nivel 3): gastos nacionales de cada negocio. Mientras el Resumen no tenga el nivel 3
@@ -280,12 +291,17 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
       const ft = ps.reduce((a, p) => a + (Number(p.fact?.[i]) || 0), 0)
       ps.forEach((p) => { const e = extra.get(p)!; e[i] = ft ? tot[i] * (Number(p.fact?.[i]) || 0) / ft : tot[i] / ps.length; e[12] += e[i] })
     }
-    ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)) })
+    ps.forEach((p) => { p.gs = sum(p.gs, extra.get(p)); p.c3 = sum(p.c3, extra.get(p)) })
     if (!ps.length) avisos.push(`Gastos del negocio de ${nom}: el negocio no tiene piezas en el Resumen para repartirlos.`)
   }
   const marcas = [...new Set(porSede.flatMap((x) => x.marcas.map((m) => m.marca)))].sort((a, b) => om(a) - om(b))
   const est = estructura(hojas.filter((x) => x.formato === 'FU-003') as { hoja: string; alcance: string; datos: Partial<Datos> | null }[])
   const u001 = porSede.flatMap((x) => x.marcas.map((m) => ({ sede: x.sede, marca: m.marca, cols: m.u })))
+  // cascada: nivel 1 = MC de la operación; 2a = todo lo demás que ya cargaba la pieza (gastos de la línea en la sede)
+  for (const p of piezas) {
+    p.c1 ??= p.mc ?? Z(); p.c2b ??= Z(); p.c3 ??= Z()
+    p.c2a = sum(p.mc, p.gs).map((v, i) => v - p.c1![i] - p.c2b![i] - p.c3![i])
+  }
   return { piezas, avisos, sedes, marcas, ife, est, u001, rat }
 }
 

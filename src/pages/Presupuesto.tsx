@@ -6,6 +6,7 @@ import { usePermisos } from '../lib/permisos'
 import { calcularBase, agrupar, type Pieza, type Serie } from '../resumen/motor'
 import { cargarDatosResumen, type DatosResumen } from '../resumen/cargar'
 import './presupuesto.css'
+import CascadaVista from './CascadaVista'
 
 // ───────────────────────── Vista por sede (datos en vivo del motor del Resumen, IF&E independiente) ─────────────────────────
 type Neg = 'unid' | 'posv' | 'fin' | 'semi' | 'lub'
@@ -368,10 +369,10 @@ function Metodologia() {
 }
 
 // ───────────────────────── Página ─────────────────────────
-type Pest = 'metodologia' | 'ppto'
+type Pest = 'metodologia' | 'ppto' | 'cascada'
 export default function Presupuesto() {
   const { cat } = useCatalogo()
-  const [pest, setPest] = useState<Pest>(() => { try { return localStorage.getItem('ppto-sis-pest') === 'metodologia' ? 'metodologia' : 'ppto' } catch { return 'ppto' } })
+  const [pest, setPest] = useState<Pest>(() => { try { const v = localStorage.getItem('ppto-sis-pest'); return v === 'metodologia' || v === 'cascada' ? v : 'ppto' } catch { return 'ppto' } })
   const [base, setBase] = useState<DatosResumen | null>(null)
   const [error, setError] = useState('')
   useEffect(() => { try { localStorage.setItem('ppto-sis-pest', pest) } catch { /* sin almacenamiento */ } }, [pest])
@@ -413,10 +414,11 @@ export default function Presupuesto() {
           <nav className="pp-tabs" aria-label="Vistas">
             <button type="button" aria-current={pest === 'metodologia' ? 'page' : undefined} onClick={() => setPest('metodologia')}>Metodología</button>
             <button type="button" aria-current={pest === 'ppto' ? 'page' : undefined} onClick={() => setPest('ppto')}>PPTO 2027</button>
+            {perm.listo && !propio && <button type="button" aria-current={pest === 'cascada' ? 'page' : undefined} onClick={() => setPest('cascada')}>Cascada</button>}
           </nav>
         </div>
       </header>
-      {pest === 'metodologia' ? <Metodologia /> : <PorSede datos={datos} error={error} emp={emp} propio={propio} />}
+      {pest === 'metodologia' ? <Metodologia /> : pest === 'cascada' && perm.listo && !propio ? <CascadaVista b={b} /> : <PorSede datos={datos} error={error} emp={emp} propio={propio} />}
     </div>
   )
 }

@@ -1,0 +1,118 @@
+// Cascada de costos (diseño acordado con Daniel, 11–14/12/2026): tres vistas del mismo presupuesto que llegan al mismo RON.
+//  1 operación (MC) → 2a línea en la sede (RO de la línea) → 2b sede integral (RO de la sede) → 3 negocio (gastos nacionales,
+//  provisiones, financieros, área de marketing) → 4 empresa (FU-003, gastos generales) = RON → participación e IR (solo empresa).
+// Vista tradicional (contable): cada nivel baja a la operación por facturación; participación e IR no se dividen.
+import type { Base, Pieza, Serie } from './motor'
+import { impuestos } from '../formatos/fu003'
+
+export const NOM_NEG: Record<string, string> = { unidades: 'Unidades', ife: 'IF&E', posv: 'Posventa', semi: 'Seminuevos', lub: 'Lubricantes', corp: 'Canal Corporativo', mkt: 'Marketing · área' }
+const ORDEN_NEG = ['unidades', 'ife', 'posv', 'semi', 'lub', 'corp']
+const SUB: Record<string, string> = { rep: 'Repuestos', taller: 'Taller', pyp: 'PyP' }
+const Z = (): Serie => Array(13).fill(0)
+const sum = (...ss: (Serie | undefined)[]): Serie => { const r = Z(); ss.forEach((s) => s && s.forEach((v, i) => { r[i] += Number(v) || 0 })); return r }
+
+/** Fila de una vista: valores de 12 meses + año. tipo marca el estilo. */
+export interface FilaC { id: string; nombre: string; v: Serie; tipo: 'op' | 'gasto' | 'sub' | 'total' | 'sec'; nivel?: string; fact?: Serie }
+export interface Tradicional { id: string; sede: string; negocio: string; nombre: string; fact: Serie; c1: Serie; c2a: Serie; c2b: Serie; c3: Serie; c4: Serie; ron: Serie }
+export interface Cascada {
+  porSede: FilaC[]; porNegocio: FilaC[]; tradicional: Tradicional[]
+  niveles: { c1: Serie; c2a: Serie; c2b: Serie; c3: Serie; c4: Serie; ron: Serie; part: Serie; ir: Serie; rej: Serie }
+  /** RON de cada vista (deben ser iguales) */
+  cuadre: { sede: number; negocio: number; tradicional: number }
+  hayEst: boolean
+}
+
+/** Sede de la pieza en la cascada: Seminuevos, Canal Corporativo y Lubricantes son sedes propias. */
+export function sedeCascada(p: Pieza): string {
+  if (p.negocio === 'semi') return 'SEMINUEVOS'
+  if (p.negocio === 'corp') return 'CANAL CORPORATIVO'
+  if (p.negocio === 'lub') return p.sede ? `LUBRICANTES ${p.sede}` : 'LUBRICANTES'
+  return p.sede ?? 'NACIONAL'
+}
+const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
+
+export function calcularCascada(b: Base): Cascada {
+  const ops = b.piezas.filter((p) => p.negocio !== 'mkt')
+  const mkt = b.piezas.filter((p) => p.negocio === 'mkt')
+  const S = (ps: Pieza[], k: 'c1' | 'c2a' | 'c2b' | 'c3' | 'fact') => sum(...ps.map((p) => p[k]))
+  const area = S(mkt, 'c3')
+  const c4 = b.est.hay ? b.est.total : Z()
+  const c1 = S(ops, 'c1'), c2a = S(ops, 'c2a'), c2b = S(ops, 'c2b'), c3 = sum(S(ops, 'c3'), area)
+  const ron = sum(c1, c2a, c2b, c3, c4)
+  const imp = impuestos(ron)
+  const negs = ORDEN_NEG.filter((n) => ops.some((p) => p.negocio === n))
+
+  // ── Por sede: líneas → sede integral → RO de la sede; abajo los niveles 3 y 4
+  const sedes = [...new Set(ops.map(sedeCascada))]
+  const ordenS = (s: string) => { const i = b.sedes.indexOf(s); return i < 0 ? 50 + sedes.indexOf(s) : i }
+  sedes.sort((a, c) => ordenS(a) - ordenS(c))
+  const porSede: FilaC[] = []
+  let cuS = 0, cuN = 0 // cuadre: cada vista se suma por su cuenta, fila por fila
+  for (const s of sedes) {
+    const ps = ops.filter((p) => sedeCascada(p) === s)
+    porSede.push({ id: 's|' + s, nombre: titulo(s), v: Z(), tipo: 'sec' })
+    for (const n of negs) {
+      const pn = ps.filter((p) => p.negocio === n); if (!pn.length) continue
+      porSede.push({ id: `s|${s}|${n}|mc`, nombre: `${NOM_NEG[n]} · MC de las operaciones`, v: S(pn, 'c1'), tipo: 'op', nivel: '1', fact: S(pn, 'fact') })
+      porSede.push({ id: `s|${s}|${n}|2a`, nombre: `${NOM_NEG[n]} · gastos de la línea en la sede`, v: S(pn, 'c2a'), tipo: 'gasto', nivel: '2a' })
+      porSede.push({ id: `s|${s}|${n}|ro`, nombre: `RO ${NOM_NEG[n]}`, v: sum(S(pn, 'c1'), S(pn, 'c2a')), tipo: 'sub' })
+    }
+    const g2b = S(ps, 'c2b')
+    if (Math.abs(g2b[12]) > 0.5) porSede.push({ id: `s|${s}|2b`, nombre: 'Sede integral · costos comunes del local', v: g2b, tipo: 'gasto', nivel: '2b' })
+    const roS = sum(S(ps, 'c1'), S(ps, 'c2a'), g2b); cuS += roS[12]
+    porSede.push({ id: `s|${s}|ro`, nombre: `RO de la sede ${titulo(s)}`, v: roS, tipo: 'total', fact: S(ps, 'fact') })
+  }
+  const roSedes = sum(c1, c2a, c2b)
+  porSede.push({ id: 'ro-sedes', nombre: 'Σ RO de las sedes', v: roSedes, tipo: 'total' })
+  porSede.push({ id: 'n3', nombre: 'Nivel 3 · gastos de los negocios', v: Z(), tipo: 'sec' })
+  for (const n of negs) { const g = S(ops.filter((p) => p.negocio === n), 'c3'); cuS += g[12]; if (Math.abs(g[12]) > 0.5) porSede.push({ id: 'n3|' + n, nombre: `${NOM_NEG[n]} · gastos nacionales del negocio`, v: g, tipo: 'gasto', nivel: '3' }) }
+  if (mkt.length) porSede.push({ id: 'n3|mkt', nombre: 'Marketing · gastos del área', v: area, tipo: 'gasto', nivel: '3' })
+  cuS += area[12] + c4[12]
+  const pie = (pre: string): FilaC[] => [
+    { id: pre + 'n4', nombre: 'Nivel 4 · gastos generales de la empresa (FU-003)', v: c4, tipo: 'gasto', nivel: '4' },
+    { id: pre + 'ron', nombre: 'RON · resultado operativo neto', v: ron, tipo: 'total' },
+    { id: pre + 'part', nombre: '(−) Participación de trabajadores · 8 %', v: imp.part, tipo: 'gasto', nivel: '5' },
+    { id: pre + 'ir', nombre: '(−) Impuesto a la renta · 29.5 %', v: imp.ir, tipo: 'gasto', nivel: '5' },
+    { id: pre + 'rej', nombre: 'Resultado del ejercicio', v: imp.rej, tipo: 'total' }]
+  porSede.push(...pie('s|'))
+
+  // ── Por negocio: sedes → gastos nacionales → resultado del negocio; la sede integral va aparte
+  const porNegocio: FilaC[] = []
+  for (const n of negs) {
+    const pn = ops.filter((p) => p.negocio === n)
+    porNegocio.push({ id: 'n|' + n, nombre: NOM_NEG[n], v: Z(), tipo: 'sec' })
+    const ss = [...new Set(pn.map(sedeCascada))].sort((a, c) => ordenS(a) - ordenS(c))
+    for (const s of ss) { const p = pn.filter((x) => sedeCascada(x) === s); porNegocio.push({ id: `n|${n}|${s}`, nombre: `${titulo(s)} · RO de la línea`, v: sum(S(p, 'c1'), S(p, 'c2a')), tipo: 'op', fact: S(p, 'fact') }) }
+    const g3 = S(pn, 'c3')
+    if (Math.abs(g3[12]) > 0.5) porNegocio.push({ id: `n|${n}|3`, nombre: 'Gastos nacionales del negocio', v: g3, tipo: 'gasto', nivel: '3' })
+    const rn = sum(S(pn, 'c1'), S(pn, 'c2a'), g3); cuN += rn[12]
+    porNegocio.push({ id: `n|${n}|res`, nombre: `Resultado ${NOM_NEG[n]}`, v: rn, tipo: 'total', fact: S(pn, 'fact') })
+  }
+  porNegocio.push({ id: 'res-neg', nombre: 'Σ resultado de los negocios', v: sum(c1, c2a, S(ops, 'c3')), tipo: 'total' })
+  cuN += c2b[12] + area[12] + c4[12]
+  porNegocio.push({ id: 'n|2b', nombre: 'Gastos comunes de sedes (sede integral)', v: c2b, tipo: 'gasto', nivel: '2b' })
+  if (mkt.length) porNegocio.push({ id: 'n|mkt', nombre: 'Marketing · gastos del área', v: area, tipo: 'gasto', nivel: '3' })
+  porNegocio.push(...pie('n|'))
+
+  // ── Tradicional: cada operación recibe su parte de cada nivel por facturación (2a, 2b y 3 ya vienen así; el área de
+  // marketing y el nivel 4 se reparten sobre la facturación de toda la empresa, mes a mes)
+  const factT = S(ops, 'fact')
+  const porFact = (total: Serie, f: Serie | undefined): Serie => { const r = Z(); for (let i = 0; i < 12; i++) { r[i] = factT[i] ? total[i] * (Number(f?.[i]) || 0) / factT[i] : 0; r[12] += r[i] } return r }
+  // si algún mes no tiene facturación, ese monto no se puede repartir: se suma al primer mes con facturación del año
+  const resto = (total: Serie) => { let x = 0; for (let i = 0; i < 12; i++) if (!factT[i]) x += total[i]; return x }
+  const sinRep = resto(area) + resto(c4)
+  const tradicional: Tradicional[] = ops.map((p, k) => {
+    const t3 = sum(p.c3, porFact(area, p.fact)), t4 = porFact(c4, p.fact)
+    const nombre = [titulo(sedeCascada(p)), NOM_NEG[p.negocio], p.marca, p.sub ? SUB[p.sub] ?? p.sub : null].filter(Boolean).join(' · ')
+    return { id: 't' + k, sede: sedeCascada(p), negocio: p.negocio, nombre, fact: p.fact ?? Z(), c1: p.c1 ?? Z(), c2a: p.c2a ?? Z(), c2b: p.c2b ?? Z(), c3: t3, c4: t4,
+      ron: sum(p.c1, p.c2a, p.c2b, t3, t4) }
+  }).sort((a, c) => ordenS(a.sede) - ordenS(c.sede) || ORDEN_NEG.indexOf(a.negocio) - ORDEN_NEG.indexOf(c.negocio) || a.nombre.localeCompare(c.nombre, 'es'))
+  if (Math.abs(sinRep) > 0.5 && tradicional.length) { const t = tradicional[0]; t.c4[12] += sinRep; t.ron[12] += sinRep }
+
+  return {
+    porSede, porNegocio, tradicional,
+    niveles: { c1, c2a, c2b, c3, c4, ron, part: imp.part, ir: imp.ir, rej: imp.rej },
+    cuadre: { sede: cuS, negocio: cuN, tradicional: tradicional.reduce((a, t) => a + t.ron[12], 0) },
+    hayEst: b.est.hay,
+  }
+}
