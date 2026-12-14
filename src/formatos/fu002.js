@@ -3,6 +3,8 @@
 // pasos vehiculares → facturación → MB 1 → bonos → MB 3 → gastos directos → MC → gastos indirectos → resultado operativo neto.
 // Montos en US$ (soles ÷ TC 3.4) y repartidos en 12 meses iguales; gastos y costo en negativo.
 /* eslint-disable */
+import { costoPlan } from './personal.js';
+import { GS as GS_SEDE, GRUPOS as GRUPOS_SEDE } from './fu001sede.js';
 
 // [id, rubro, grupo o bloque, fila del Excel original, nota]
 export const IN002=[
@@ -74,4 +76,72 @@ export function rows002(){
     ['','Gastos indirectos','sec'],
     ...grp('ind','Gastos indirectos'),
     ['ron','Resultado operativo (RO)','s',70,null,{cls:'mc',note:'MC menos los gastos indirectos de la sede'}],['ron','% sobre la facturación','p']];
+}
+
+// ───────── Consolidado de Posventa por sede (nivel 2a de la cascada) ─────────
+// Suma Repuestos, Taller y PyP de todas las marcas de la sede y, abajo, los gastos de Posventa en la sede que no son de
+// una marca: tabla de personal (jefe de Posventa, personal compartido) y filas de cargo directo (en blanco si no hay).
+// Esos gastos se reparten a cada marca por su facturación de Posventa del mes (o con % a mano en cada puesto), y dentro
+// de la marca a Repuestos, Taller y PyP por su facturación. Los gastos del local van a la sede integral.
+export const SUBS002=[['rep','Repuestos'],['taller','Taller'],['pyp','PyP']];
+const COM002=['pasos','fact','costo','mb1','bonos','mb3','gdir','mc','ind','ron'];
+export const X002S={P:{tc:3.4,lab:0.4},M:Object.fromEntries(GS_SEDE.map(([id])=>[id,Array(13).fill(0)])),T:[]};
+/**
+ * st: hoja del consolidado {P, M (filas de GS), T}; marcas: [{marca, subs:[{sub, cols (14)}]}].
+ * Devuelve [12 meses, año, {}] con la suma, los gastos de la sede y el reparto: asig@marca y asig@marca@sub.
+ */
+export function computeSede002(st,marcas){
+  const pc=costoPlan(st.T||[],{tc:st.P.tc}), out=[];
+  const factM=(m,i)=>m.subs.reduce((a,s)=>a+(Number(s.cols[i].fact)||0),0);
+  for(let i=0;i<12;i++){
+    const r={};
+    COM002.forEach(k=>r[k]=marcas.reduce((a,m)=>a+m.subs.reduce((b,s)=>b+(Number(s.cols[i][k])||0),0),0));
+    SUBS002.forEach(([sb])=>{ ['fact','mc','ron'].forEach(k=>r[k+'@'+sb]=marcas.reduce((a,m)=>a+m.subs.filter(s=>s.sub===sb).reduce((b,s)=>b+(Number(s.cols[i][k])||0),0),0)); });
+    r.plan=pc.tot[i];
+    GS_SEDE.forEach(([id])=>r[id]=Number(st.M[id]&&st.M[id][i])||0);
+    GRUPOS_SEDE.forEach(([g])=>r[g]=0); GS_SEDE.forEach(([id,,g])=>{r[g]+=r[id];});
+    r.gpers=r.plan; r.gsede=r.gpers+GRUPOS_SEDE.reduce((a,[g])=>a+r[g],0);
+    r.usede=r.ron+r.gsede;
+    const ft=marcas.reduce((a,m)=>a+factM(m,i),0), resto=r.gsede-r.plan;
+    marcas.forEach(m=>{
+      const fm=factM(m,i), sh=ft?fm/ft:(marcas.length?1/marcas.length:0); let pm=0;
+      (st.T||[]).forEach((f,j)=>{ const fr=pc.filas[j]; if(!fr) return; pm+=fr.tot[i]*(f.rep&&typeof f.rep==='object'?(Number(f.rep[m.marca])||0)/100:sh); });
+      const asig=resto*sh+pm;
+      r['part@'+m.marca]=sh; r['asig@'+m.marca]=asig;
+      r['um@'+m.marca]=m.subs.reduce((a,s)=>a+(Number(s.cols[i].ron)||0),0)+asig;
+      m.subs.forEach(s=>{ const fs=Number(s.cols[i].fact)||0; r['asig@'+m.marca+'@'+s.sub]=asig*(fm?fs/fm:1/m.subs.length); });
+    });
+    out.push(r);
+  }
+  const yr={}; for(const k in out[0]) if(!k.startsWith('part@')) yr[k]=out.reduce((a,r)=>a+(Number(r[k])||0),0);
+  const fy=marcas.reduce((a,m)=>a+out.reduce((b,_,i)=>b+factM(m,i),0),0);
+  marcas.forEach(m=>{ yr['part@'+m.marca]=fy?out.reduce((b,_,i)=>b+factM(m,i),0)/fy:0; });
+  return [...out,yr,{}];
+}
+export function rowsSede002(marcas){
+  const sum={src:'FU-002',sum:1,sumTxt:'Σ marcas'};
+  const R=[
+    ['','Posventa de la sede · suma de las hojas de Repuestos, Taller y PyP de todas las marcas','sec'],
+    ['pasos','Pasos vehiculares (Taller)','c',null,null,Object.assign({int:1},sum)],
+    ['fact','Facturación','c',null,null,sum],
+    ['mb1','MB 1 · Transacción','s'],['mb1','% sobre la facturación','p'],
+    ['bonos','Bonos de marca','c',null,null,Object.assign({ind:1},sum)],
+    ['mb3','MB 3 · Margen bruto total','s'],['mb3','% sobre la facturación','p'],
+    ['gdir','Gastos directos de las marcas','c',null,null,Object.assign({ind:1},sum)],
+    ['mc','Margen de contribución (MC) · Σ marcas','s',null,null,{cls:'mc'}],['mc','% sobre la facturación','p'],
+    ...SUBS002.map(([sb,n])=>['mc@'+sb,'MC · '+n,'c',null,null,{ind:1,l2:1}]),
+    ['ind','Gastos indirectos de las hojas de marca (referencia)','c',null,null,Object.assign({ind:1,note:'Lo que hoy está en los indirectos de cada hoja. Los gastos del local (luz, vigilancia, alquiler) irán a la sede integral'},sum)],
+    ['ron','RO de las marcas · Σ hojas','s'],
+    ['','Gastos de Posventa en la sede · no son de una marca','sec'],
+    ['gpers','Personal de Posventa de la sede','g'],
+    ['plan','Tabla de personal (jefe de Posventa, personal compartido entre marcas)','c',null,null,{ind:1,src:'Tabla de personal'}]];
+  GRUPOS_SEDE.forEach(([g,n])=>{ R.push([g,n,'g']);
+    GS_SEDE.filter(x=>x[2]===g).forEach(([id,lab])=>R.push([id,lab,'in',null,null,{ind:1,m:id,note:'Solo cargos directos de Posventa; en blanco si no hay'}])); });
+  R.push(['gsede','Gastos de Posventa en la sede','s',null,null,{cls:'gop'}],
+    ['usede','RO de Posventa en la sede','s',null,null,{cls:'mc'}],['usede','% sobre la facturación','p'],
+    ['','Reparto a las marcas · por su facturación de Posventa (y dentro de la marca, a Repuestos, Taller y PyP por facturación)','sec']);
+  marcas.forEach(m=>{ R.push(['part@'+m,'Participación en la facturación · '+m,'p',null,null,{part:1}]);
+    R.push(['asig@'+m,'Gastos de Posventa de la sede asignados · '+m,'c',null,null,{ind:1}]);
+    R.push(['um@'+m,'RO · '+m,'c',null,null,{ind:1,l2:1}]); });
+  return R;
 }

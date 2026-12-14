@@ -5,7 +5,7 @@ import { XB, columnsB, rowsB, conPlanB } from './fu001b.js'
 import { XU, computeSede, rowsSede } from './fu001sede.js'
 import { XS, computeS, rowsS } from './fu004s.js'
 import { XLUB, computeL, rowsL } from './fu006l.js'
-import { X002, compute002, rows002 } from './fu002.js'
+import { X002, compute002, rows002, X002S, computeSede002, rowsSede002 } from './fu002.js'
 import { ejemplo003, filas003, calcular003 } from './fu003'
 
 export type Col = Record<string, number>
@@ -29,6 +29,8 @@ export type Datos = {
   B?: BaseNac
   /** FU-001 sede: columnas de cada hoja de marca de la sede (no se guarda) */
   X?: { marca: string; cols: Col[]; ifeMb?: number[] }[]
+  /** FU-002 sede: hojas de Repuestos, Taller y PyP de cada marca de la sede (no se guarda) */
+  PV?: { marca: string; subs: { sub: string; cols: Col[] }[] }[]
   /** FU-001 sede: gastos del consolidado de IF&E de la sede, 12 meses (no se guarda) */
   IG?: number[]
   /** FU-003: agrupaciones y conceptos que arma cada área (se guarda) */
@@ -198,13 +200,15 @@ const FU002: FormatoDef = {
     { id: 'rep', nombre: 'Repuestos', alcance: 'marca', descripcion: 'Repuestos de la marca en la sede: facturación, costo y márgenes MB 1 a MB 3, gastos directos hasta el margen de contribución y gastos indirectos hasta el resultado operativo neto. Gastos en negativo.' },
     { id: 'taller', nombre: 'Taller', alcance: 'marca', descripcion: 'Taller de la marca en la sede, sin planchado y pintura: pasos vehiculares, facturación, márgenes, gastos directos y gastos indirectos hasta el resultado operativo neto. Gastos en negativo.' },
     { id: 'pyp', nombre: 'PyP', alcance: 'marca', descripcion: 'Planchado y pintura de la marca en la sede: facturación, márgenes, gastos directos y gastos indirectos hasta el resultado operativo neto. Gastos en negativo.' },
+    { id: 'sede', nombre: 'Consolidado por sede', alcance: 'sede', descripcion: 'Suma Repuestos, Taller y PyP de todas las marcas de la sede. Abajo van los gastos de Posventa en la sede que no son de una marca: la tabla de personal (jefe de Posventa, personal compartido) y las filas de cargo directo, en blanco si no hay. Se reparten a cada marca por su facturación de Posventa y, dentro de la marca, a Repuestos, Taller y PyP por facturación. Los gastos del local (luz, vigilancia, alquiler) van a la sede integral.' },
   ],
-  ejemplo: () => copia(X002 as Datos),
-  filas: () => rows002() as Fila[],
-  calcular: (_h, d) => compute002(d) as unknown as Col[],
+  ejemplo: (h) => copia((h === 'sede' ? X002S : X002) as Datos),
+  filas: (h, d) => (h === 'sede' ? rowsSede002((d?.PV ?? []).map((m) => m.marca)) : rows002()) as Fila[],
+  calcular: (h, d) => (h === 'sede' ? computeSede002(d, d.PV ?? []) : compute002(d)) as unknown as Col[],
+  tablaPersonal: (h) => h === 'sede',
   nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
-  pct: ([id], c) => c[id] / c.fact,
-  kpis: (h) => [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ron', 'money']],
+  pct: ([id, , , , , ex = {}], c) => ex.part ? c[id] : c[id] / c.fact,
+  kpis: (h) => h === 'sede' ? [['Facturación 2027', 'fact', 'money'], ['MC · Σ marcas', 'mc', 'money'], ['Gastos de Posventa en la sede', 'gsede', 'money'], ['RO de Posventa en la sede', 'usede', 'money']] : [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ron', 'money']],
 }
 
 // ───────── FU-003 ─────────
@@ -323,4 +327,22 @@ export function mktPosvSub(gas: number[], factSub: number[], factTodos: number[]
     const t = factTodos.reduce((a, f) => a + (Number(f[i]) || 0), 0)
     return t ? gas[i] * (Number(factSub[i]) || 0) / t : gas[i] / factTodos.length
   }), 0]
+}
+
+// ───────── Posventa: hojas de Repuestos, Taller y PyP de una sede, para el consolidado ─────────
+type HojaPv = { hoja: string; sede: string; alcance: string; datos: Partial<Datos> | null }
+/** Columnas de cada hoja de Posventa de la sede (con su marketing de FU-001-B), agrupadas por marca. */
+export function marcasPosventa(subs: HojaPv[], hojasB: HojaFila[], llenar: (d: Partial<Datos> | null) => Datos, orden: string[] = []) {
+  const marcas = [...new Set(subs.filter((x) => ['rep', 'taller', 'pyp'].includes(x.hoja)).map((x) => x.alcance))]
+    .sort((a, b) => (orden.indexOf(a) + 1 || 999) - (orden.indexOf(b) + 1 || 999))
+  return marcas.map((marca) => {
+    const delaMarca = subs.filter((x) => x.alcance === marca && ['rep', 'taller', 'pyp'].includes(x.hoja))
+    const facts = delaMarca.map((y) => (y.datos?.M?.fact ?? []) as number[])
+    const gas = gasMktB(hojasB.find((h) => h.hoja === 'posv' && h.sede === delaMarca[0]?.sede && h.alcance === marca)?.datos)
+    return { marca, subs: delaMarca.map((x) => {
+      const d = llenar(x.datos)
+      d.M = { ...d.M, mktB: mktPosvSub(gas, (d.M.fact ?? []) as number[], facts) }
+      return { sub: x.hoja, cols: compute002(d) as unknown as Col[] }
+    }) }
+  })
 }

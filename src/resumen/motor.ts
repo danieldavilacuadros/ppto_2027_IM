@@ -1,11 +1,11 @@
 // Resumen para gerencia general: arma el presupuesto de toda la empresa con los mismos motores de los formatos.
 // Vistas: por negocio (→ sede → marca), por sede (→ marca) y por marca (→ sede). Columnas de 13 posiciones: 12 meses y el año.
-import { FORMATOS, enlacesHacia001, sumaMarcasA, sumaMarcasB, baseNacionalA, gasMktB, mktIfeSede, mktPosvSub, type Col, type Datos, type HojaFila } from '../formatos/registro'
+import { FORMATOS, enlacesHacia001, sumaMarcasA, sumaMarcasB, baseNacionalA, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, type Col, type Datos, type HojaFila } from '../formatos/registro'
 import { columnsA, lineaA } from '../formatos/fu001a.js'
 import { XU, GS, computeSede, gastosDesdeHistorico } from '../formatos/fu001sede.js'
 import { XS, computeS } from '../formatos/fu004s.js'
 import { XLUB, computeL } from '../formatos/fu006l.js'
-import { X002, compute002 } from '../formatos/fu002.js'
+import { X002, compute002, X002S, computeSede002 } from '../formatos/fu002.js'
 import { estructura, impuestos, type Estructura } from '../formatos/fu003'
 
 export type Serie = number[] // 13: ene…dic, año
@@ -233,6 +233,13 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
       vol: de(c, 'pasos'), fact: de(c, 'fact'), mb: de(c, 'mb3'), mc: de(c, 'mc'), gs: de(c, 'ind') })
   }
   if (!por('FU-002', 'taller').length) avisos.push('Posventa: aún no hay hojas cargadas.')
+  // Consolidado de Posventa por sede (nivel 2a): sus gastos se suman a los gastos de cada marca y subnegocio
+  for (const cs of por('FU-002', 'sede')) {
+    const pv = marcasPosventa(subsPv.filter((y) => y.sede === cs.sede) as HojaFila[], hojasB, (g) => completar(copia(X002 as Datos), g), ordenMarcas)
+    const cc = computeSede002(completar(copia(X002S as Datos), cs.datos), pv) as unknown as Col[]
+    for (const p of piezas) if (p.negocio === 'posv' && p.sede === cs.sede && p.marca && p.sub)
+      p.gs = sum(p.gs, de(cc, 'asig@' + p.marca + '@' + p.sub))
+  }
   // Lubricantes (FU-006-L): una hoja nacional; sus gastos propios (alquiler, depreciación, servicios, fianza) van como gastos de sede del negocio
   const lubG = por('FU-006-L', 'total')[0]?.datos
   if (!lubG) avisos.push('Lubricantes: aún no se guarda la hoja; se muestran los valores del Excel de referencia.')

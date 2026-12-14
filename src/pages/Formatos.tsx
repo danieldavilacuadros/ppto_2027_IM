@@ -9,7 +9,7 @@ import { costoPlan, columnsA } from '../formatos/fu001a.js'
 import { useFactores, cargarFactores } from '../formatos/factores'
 import { computeS } from '../formatos/fu004s.js'
 import { compute002 } from '../formatos/fu002.js'
-import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type Fila, type HojaFila, type Puesto } from '../formatos/registro'
+import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type Fila, type HojaFila, type Puesto } from '../formatos/registro'
 import { filas001DesdeHistorico, promedioMensual } from '../formatos/historico'
 import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
 import Agrupaciones from '../components/Agrupaciones'
@@ -301,6 +301,18 @@ export default function Formatos() {
     } else if (fmt.id === 'FU-004-S') {
       const hb = await hojasMktB(['semi'], sedeOk)
       enl = { mktB: gasMktB(hb[0]?.datos) }
+    } else if (fmt.id === 'FU-002' && hoja.id === 'sede') {
+      // Consolidado de Posventa por sede: hojas de Repuestos, Taller y PyP de todas las marcas (con su marketing de FU-001-B)
+      const [hb, { data: subs }] = await Promise.all([
+        hojasMktB(['posv'], sedeOk),
+        sb().from('hojas').select('hoja, sede, alcance, datos').match({ formato: 'FU-002', sede: sedeOk, anio: ANIO }).in('hoja', ['rep', 'taller', 'pyp']),
+      ])
+      const F2 = FORMATOS.find((x) => x.id === 'FU-002')!
+      d.PV = marcasPosventa((subs ?? []) as { hoja: string; sede: string; alcance: string; datos: Partial<Datos> | null }[], hb,
+        (g) => completar(F2.ejemplo('rep'), g), cat?.marcas ?? [])
+      d.V = d.PV.map((m) => ({ marca: m.marca, venta: Array.from({ length: 12 }, (_, i) => m.subs.reduce((a, s) => a + (Number(s.cols[i].fact) || 0), 0)) }))
+      const n = (subs ?? []).length
+      nt = n ? `Posventa: suma de ${n} hoja${n === 1 ? '' : 's'} de ${d.PV.length} marca${d.PV.length === 1 ? '' : 's'}` : 'Posventa: aún no hay hojas de marca guardadas en esta sede'
     } else if (fmt.id === 'FU-002' && hoja.alcance === 'marca') {
       // marketing de Posventa de la marca (FU-001-B), repartido entre Repuestos, Taller y PyP por su facturación
       const [hb, { data: subs }] = await Promise.all([
@@ -455,7 +467,7 @@ export default function Formatos() {
               const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
               cambiar({ ...datos, G, M })
             }} />}
-          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
+          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : fmt.id === 'FU-002' ? 'posv' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
             marcas={(conEnlaces.V ?? []).map((v) => v.marca)} tc={conEnlaces.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
             sedes={fmt.id === 'FU-003' ? cat?.sedes : undefined}
             onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}

@@ -12,6 +12,8 @@ const TEXTO = {
     'Montos en soles, con el costo laboral y los equipos por persona (factores de empresa). Automático: cada puesto se reparte entre las marcas de la sede según su facturación de vehículos del mes; a mano, los porcentajes deben sumar 100 %. Seguridad y limpieza de terceros siguen como montos mensuales. La tabla la ve quien ve la hoja de la sede.'],
   usede: ['Personal de sede', 'Jefe de sede, administración, caja, PDI, asistentes, movilizadores, calidad: los puestos que no son vendedores de una marca. El bono puede ser un % del fijo o un monto fijo mensual.',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Automático: cada puesto se reparte entre las marcas de la sede según su facturación de vehículos del mes; a mano, los porcentajes deben sumar 100 %. La tabla la ve quien ve el consolidado de la sede: el jefe de sede y administración.'],
+  posv: ['Personal de Posventa de la sede', 'Jefe de Posventa de la sede y los puestos que atienden a varias marcas (recepción, almacén, asesores compartidos). Los puestos de una sola marca van en su hoja de Repuestos, Taller o PyP. El bono puede ser un % del fijo o un monto fijo mensual.',
+    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Automático: cada puesto se reparte entre las marcas de la sede según su facturación de Posventa del mes; a mano, los porcentajes deben sumar 100 %. Dentro de la marca, va a Repuestos, Taller y PyP por facturación.'],
   semi: ['Personal de Seminuevos', 'Coordinador, gerente comercial y demás puestos de Seminuevos que no son vendedores ni tasadores. El variable puede ser un % del MB 3 de Seminuevos, un % del fijo o un monto fijo mensual.',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos de la sede de Seminuevos.'],
   area: ['Personal del área', 'Todos los puestos del área de backoffice: jefe, analistas, asistentes, practicantes. El headcount de cada mes sale de esta tabla (puestos activos entre «Desde» y «Hasta»). El bono puede ser un % del fijo o un monto fijo mensual.',
@@ -19,9 +21,9 @@ const TEXTO = {
   marketing: ['Personal del área de marketing', 'Jefe, analistas, diseño, community y demás puestos del área. El bono puede ser un % del fijo o un monto fijo mensual. Quien esté en la tabla no se cuenta en el headcount de arriba: si cargas a todo el equipo aquí, deja el headcount en 0 (los equipos de quienes están en la tabla ya van en la tabla).',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos del área, que van a FU-003. La tabla la ve quien ve la hoja Marketing total.'],
 } as const
-const TIPOS_DE = { area: ['ninguno', 'pctFijo', 'monto'], linea: ['ninguno', 'pctMB', 'pctPrima', 'pctFijo', 'monto'], sede: ['ninguno', 'pctMB', 'pctFijo', 'monto'], marketing: ['ninguno', 'pctFijo', 'monto'], usede: ['ninguno', 'pctFijo', 'monto'], semi: ['ninguno', 'pctMB', 'pctFijo', 'monto'] } as const
+const TIPOS_DE = { area: ['ninguno', 'pctFijo', 'monto'], linea: ['ninguno', 'pctMB', 'pctPrima', 'pctFijo', 'monto'], sede: ['ninguno', 'pctMB', 'pctFijo', 'monto'], marketing: ['ninguno', 'pctFijo', 'monto'], usede: ['ninguno', 'pctFijo', 'monto'], posv: ['ninguno', 'pctFijo', 'monto'], semi: ['ninguno', 'pctMB', 'pctFijo', 'monto'] } as const
 /** Nivel de la cascada que toma un puesto si no se elige otro. */
-export const NIVEL_DEFECTO = { linea: '3', sede: '2a', usede: '2a', semi: '2a', marketing: '3', area: '4' } as const
+export const NIVEL_DEFECTO = { linea: '3', sede: '2a', usede: '2a', posv: '2a', semi: '2a', marketing: '3', area: '4' } as const
 const leer = (s: string) => { const v = parseFloat(String(s).replace(/,/g, '').replace('%', '')); return isFinite(v) ? v : 0 }
 const suma = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
@@ -29,7 +31,7 @@ const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 export type CostoPlan = { tot: number[]; filas: { tot: number[] }[]; marcas: Record<string, number> }
 
 interface Props {
-  tipo: 'linea' | 'sede' | 'marketing' | 'usede' | 'semi' | 'area'
+  tipo: 'linea' | 'sede' | 'marketing' | 'usede' | 'posv' | 'semi' | 'area'
   filas: Puesto[]
   /** marcas de la sede (para el reparto a mano) */
   marcas: string[]
