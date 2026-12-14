@@ -8,6 +8,7 @@ import { XLUB, computeL, rowsL } from './fu006l.js'
 import { X002, compute002, rows002, X002S, computeSede002, rowsSede002 } from './fu002.js'
 import { ejemplo003, filas003, calcular003 } from './fu003'
 import { XSI, computeSI, rowsSI } from './fu007s.js'
+import { XC, computeC, rowsC } from './fu005c.js'
 
 export type Col = Record<string, number>
 /** Un puesto de la tabla de personal. fijo y monto en S/ al mes; val de % como fracción. */
@@ -54,9 +55,9 @@ export type Fila = [string, string, string, number?, (Sup | null)?, Extra?]
 export type Alcance = 'marca' | 'sede' | 'corp' | 'total' | 'linea' | 'area' | 'conceptos' | 'mis' | `n-${string}`
 export interface HojaDef { id: string; nombre: string; alcance: Alcance; descripcion: string; /** sedes donde existe la hoja (por defecto, las del formato) */ sedes?: string[] }
 export interface FormatoDef {
-  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L' | 'FU-007-S' | 'FU-008-N'
+  id: 'FU-001' | 'FU-001-A' | 'FU-001-B' | 'FU-002' | 'FU-003' | 'FU-004-S' | 'FU-006-L' | 'FU-005-C' | 'FU-007-S' | 'FU-008-N'
   nombre: string
-  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa' | 'sedeint' | 'negocio'
+  linea: 'unidades' | 'ife' | 'marketing' | 'posventa' | 'seminuevos' | 'lubricantes' | 'empresa' | 'sedeint' | 'negocio' | 'corporativo'
   /** sedes donde existe el formato (por defecto todas) */
   sedes?: string[]
   hojas: HojaDef[]
@@ -149,7 +150,7 @@ const FU001B: FormatoDef = {
   id: 'FU-001-B', nombre: 'Marketing', linea: 'marketing',
   hojas: [
     { id: 'marca', nombre: 'Por sede × marca', alcance: 'marca', descripcion: 'Gasto de marketing y recobro de la marca, mes a mes. Pasan a las filas 55 y 56 de FU-001 de esa sede y marca.' },
-    { id: 'corp', nombre: 'Canal Corporativo', alcance: 'corp', descripcion: 'Gasto de marketing del Canal Corporativo (ventas a empresas y flotas), mes a mes, en una sola bolsa: el canal no se separa por marcas. Su enlace con la hoja del Canal Corporativo (FU-005-C) está pendiente; por ahora no entra al Marketing total ni al Resumen.' },
+    { id: 'corp', nombre: 'Canal Corporativo', alcance: 'corp', descripcion: 'Gasto de marketing del Canal Corporativo (ventas a empresas y flotas), mes a mes, en una sola bolsa: el canal no se separa por marcas. El neto (gasto + recobro + kit) se descuenta en la hoja del Canal Corporativo (FU-005-C), a nivel de operación; no entra al Marketing total.' },
     { id: 'total', nombre: 'Marketing total', alcance: 'total', descripcion: 'Suma el neto de todas las sedes y marcas y carga una sola vez los gastos del área de marketing, que van a FU-003. El personal del área se carga en la tabla de personal de abajo.' },
     { id: 'fin', nombre: 'Financiamiento', alcance: 'marca', descripcion: 'Gasto de marketing de intermediación financiera por sede y marca, mes a mes. Se suma a los gastos del consolidado de IF&E de la sede (fila «Marketing de financiamiento»).' },
     { id: 'acc', nombre: 'Accesorios', alcance: 'marca', descripcion: 'Gasto de marketing de accesorios por sede y marca, mes a mes. Se suma a los gastos del consolidado de IF&E de la sede (fila «Marketing de accesorios»).' },
@@ -291,7 +292,22 @@ const FU008N: FormatoDef = {
   kpis: () => [['Headcount promedio', 'hc', 'int'], ['Personal', 'pers', 'money'], ['Total de gastos del negocio', 'total', 'money']],
 }
 
-export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU006L, FU007S, FU008N]
+// ───────── FU-005-C ─────────
+const FU005C: FormatoDef = {
+  id: 'FU-005-C', nombre: 'Canal Corporativo', linea: 'corporativo',
+  hojas: [
+    { id: 'total', nombre: 'Canal Corporativo', alcance: 'total', descripcion: 'Venta de vehículos a empresas y flotas: una sola hoja nacional (el canal es una sede propia). Unidades por subcanal (Renting, Corporativo y Camiones) × ticket = facturación; × margen = MB. Gastos directos fijos (personal en la tabla de personal, pasajes, viajes, placas, servicios, licencias, publicidad) y variables (comisiones con su costo laboral, PDI, accesorios, inmatriculación), más el marketing del canal (FU-001-B), hasta el margen de contribución. El IF&E del canal va en FU-001-A «Canal Corporativo».' },
+  ],
+  ejemplo: () => copia(XC as Datos),
+  filas: () => rowsC() as Fila[],
+  calcular: (_h, d) => computeC(d) as unknown as Col[],
+  tablaPersonal: () => true,
+  nivel: ([id, , t, , , ex = {}]) => (t === 's' || ['u', 'venta', 'mb', 'mc'].includes(id)) ? 1 : ex.ind ? 3 : 2,
+  pct: ([id], c) => c[id] / (c.venta || 1),
+  kpis: () => [['Unidades 2027', 'u', 'int'], ['Facturación 2027', 'venta', 'money'], ['Margen bruto', 'mb', 'money'], ['Margen de contribución (MC)', 'mc', 'money']],
+}
+
+export const FORMATOS: FormatoDef[] = [FU001, FU001A, FU001B, FU002, FU003, FU004S, FU005C, FU006L, FU007S, FU008N]
 
 // ───────── Enlaces entre formatos ─────────
 const SUMA13 = (arrs: number[][]) => Array.from({ length: 13 }, (_, i) => arrs.reduce((a, x) => a + (x[i] || 0), 0))
@@ -384,4 +400,11 @@ export function marcasPosventa(subs: HojaPv[], hojasB: HojaFila[], llenar: (d: P
       return { sub: x.hoja, cols: compute002(d) as unknown as Col[] }
     }) }
   })
+}
+
+/** Neto del marketing del Canal Corporativo (FU-001-B hoja «corp»: gasto + recobro + kit), 13 posiciones con el histórico en 0. */
+export function netoMktCorp(d: Partial<Datos> | null | undefined): number[] {
+  if (!d?.M) return Array(13).fill(0)
+  const c = columnsB('corp', { P: {}, M: { gas: Array(13).fill(0), rec: Array(13).fill(0), kit: Array(13).fill(0), ...d.M } }) as unknown as Col[]
+  return [...c.slice(0, 12).map((x) => Number(x.neto) || 0), 0]
 }

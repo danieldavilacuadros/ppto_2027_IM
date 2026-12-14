@@ -9,7 +9,7 @@ import { costoPlan, columnsA } from '../formatos/fu001a.js'
 import { useFactores, cargarFactores } from '../formatos/factores'
 import { computeS } from '../formatos/fu004s.js'
 import { compute002 } from '../formatos/fu002.js'
-import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type Fila, type HojaFila, type Puesto } from '../formatos/registro'
+import { FORMATOS, baseNacionalA, enlacesHacia001, gasMktB, marcasPosventa, netoMktCorp, mktIfeSede, mktPosvSub, sumaMarcasA, sumaMarcasB, totalLineaA, ventaMarcasA, type Col, type Datos, type FormatoDef, type Fila, type HojaFila, type Puesto } from '../formatos/registro'
 import { filas001DesdeHistorico, promedioMensual } from '../formatos/historico'
 import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
 import Agrupaciones from '../components/Agrupaciones'
@@ -301,6 +301,11 @@ export default function Formatos() {
     } else if (fmt.id === 'FU-004-S') {
       const hb = await hojasMktB(['semi'], sedeOk)
       enl = { mktB: gasMktB(hb[0]?.datos) }
+    } else if (fmt.id === 'FU-005-C') {
+      // marketing del canal: neto de la hoja «Canal Corporativo» de FU-001-B
+      const { data: mc } = await sb().from('hojas').select('datos').match({ formato: 'FU-001-B', hoja: 'corp', sede: '*', alcance: 'corp', anio: ANIO }).maybeSingle()
+      enl = { mktC: netoMktCorp((mc?.datos as Partial<Datos>) ?? null) }
+      nt = mc?.datos ? 'Marketing del canal: llega de FU-001-B «Canal Corporativo»' : 'Marketing del canal: aún no hay hoja «Canal Corporativo» en Marketing'
     } else if (fmt.id === 'FU-007-S' && cat) {
       // Sede integral: facturación de Unidades, IF&E y Posventa en la sede (motor del Resumen), para el reparto de referencia
       const base = await cargarDatosResumen()
@@ -473,7 +478,7 @@ export default function Formatos() {
               const M = { ...datos.M }; quitar.forEach((k) => { delete M[k] })
               cambiar({ ...datos, G, M })
             }} />}
-          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : fmt.id === 'FU-002' ? 'posv' : fmt.id === 'FU-007-S' ? 'sedeint' : fmt.id === 'FU-008-N' ? 'negocio' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
+          {conTabla && <TablaPersonal tipo={fmt.id === 'FU-003' ? 'area' : hoja.id === 'linea' ? 'linea' : fmt.id === 'FU-001-B' ? 'marketing' : fmt.id === 'FU-001' ? 'usede' : fmt.id === 'FU-004-S' ? 'semi' : fmt.id === 'FU-002' ? 'posv' : fmt.id === 'FU-007-S' ? 'sedeint' : fmt.id === 'FU-008-N' ? 'negocio' : fmt.id === 'FU-005-C' ? 'corp' : 'sede'} filas={(conEnlaces.T ?? []) as Puesto[]}
             marcas={(conEnlaces.V ?? []).map((v) => v.marca)} tc={conEnlaces.P.tc ?? 3.4} costo={costo} editable={puedeEditar}
             sedes={fmt.id === 'FU-003' ? cat?.sedes : undefined}
             onCambio={(T) => cambiar({ ...datos, T })} onTc={(tc) => cambiar({ ...datos, P: { ...datos.P, tc } })} />}

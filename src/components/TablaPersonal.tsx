@@ -18,6 +18,8 @@ const TEXTO = {
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos de la sede integral.'],
   negocio: ['Personal del negocio (nacional)', 'Gerente del negocio, jefes multisede, analistas y demás puestos que atienden a todo el negocio y no a una sede. El bono puede ser un % del fijo o un monto fijo mensual.',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa); en la hoja salen en las filas «Carga laboral» y «Equipos por trabajador».'],
+  corp: ['Personal del Canal Corporativo', 'Ejecutivos, asistente, jefe y gerente del canal. Las comisiones van en la hoja, en la fila «Comisiones», con su costo laboral. Si un sueldo cambia en el año, pon una fila hasta el mes anterior y otra desde el mes del cambio.',
+    'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos directos fijos del canal.'],
   semi: ['Personal de Seminuevos', 'Coordinador, gerente comercial y demás puestos de Seminuevos que no son vendedores ni tasadores. El variable puede ser un % del MB 3 de Seminuevos, un % del fijo o un monto fijo mensual.',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos de la sede de Seminuevos.'],
   area: ['Personal del área', 'Todos los puestos del área de backoffice: jefe, analistas, asistentes, practicantes. El headcount de cada mes sale de esta tabla (puestos activos entre «Desde» y «Hasta»). El bono puede ser un % del fijo o un monto fijo mensual.',
@@ -25,9 +27,9 @@ const TEXTO = {
   marketing: ['Personal del área de marketing', 'Jefe, analistas, diseño, community y demás puestos del área. El bono puede ser un % del fijo o un monto fijo mensual. Quien esté en la tabla no se cuenta en el headcount de arriba: si cargas a todo el equipo aquí, deja el headcount en 0 (los equipos de quienes están en la tabla ya van en la tabla).',
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos del área, que van a FU-003. La tabla la ve quien ve la hoja Marketing total.'],
 } as const
-const TIPOS_DE = { area: ['ninguno', 'pctFijo', 'monto'], linea: ['ninguno', 'pctMB', 'pctPrima', 'pctFijo', 'monto'], sede: ['ninguno', 'pctMB', 'pctFijo', 'monto'], marketing: ['ninguno', 'pctFijo', 'monto'], usede: ['ninguno', 'pctFijo', 'monto'], posv: ['ninguno', 'pctFijo', 'monto'], sedeint: ['ninguno', 'pctFijo', 'monto'], negocio: ['ninguno', 'pctFijo', 'monto'], semi: ['ninguno', 'pctMB', 'pctFijo', 'monto'] } as const
+const TIPOS_DE = { area: ['ninguno', 'pctFijo', 'monto'], linea: ['ninguno', 'pctMB', 'pctPrima', 'pctFijo', 'monto'], sede: ['ninguno', 'pctMB', 'pctFijo', 'monto'], marketing: ['ninguno', 'pctFijo', 'monto'], usede: ['ninguno', 'pctFijo', 'monto'], posv: ['ninguno', 'pctFijo', 'monto'], sedeint: ['ninguno', 'pctFijo', 'monto'], negocio: ['ninguno', 'pctFijo', 'monto'], corp: ['ninguno', 'pctFijo', 'monto'], semi: ['ninguno', 'pctMB', 'pctFijo', 'monto'] } as const
 /** Nivel de la cascada que toma un puesto si no se elige otro. */
-export const NIVEL_DEFECTO = { linea: '3', sede: '2a', usede: '2a', posv: '2a', sedeint: '2b', negocio: '3', semi: '2a', marketing: '3', area: '4' } as const
+export const NIVEL_DEFECTO = { linea: '3', sede: '2a', usede: '2a', posv: '2a', sedeint: '2b', negocio: '3', corp: '1', semi: '2a', marketing: '3', area: '4' } as const
 const leer = (s: string) => { const v = parseFloat(String(s).replace(/,/g, '').replace('%', '')); return isFinite(v) ? v : 0 }
 const suma = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
@@ -35,7 +37,7 @@ const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 export type CostoPlan = { tot: number[]; filas: { tot: number[] }[]; marcas: Record<string, number> }
 
 interface Props {
-  tipo: 'linea' | 'sede' | 'marketing' | 'usede' | 'posv' | 'sedeint' | 'negocio' | 'semi' | 'area'
+  tipo: 'linea' | 'sede' | 'marketing' | 'usede' | 'posv' | 'sedeint' | 'negocio' | 'corp' | 'semi' | 'area'
   filas: Puesto[]
   /** marcas de la sede (para el reparto a mano) */
   marcas: string[]
@@ -51,7 +53,7 @@ interface Props {
 /** Tabla de personal: puestos que se cargan a la sede o a toda la línea, con su fijo, variable y meses activos. */
 export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable, onCambio, onTc, sedes }: Props) {
   const S = !!sedes && tipo === 'area'
-  const L = tipo === 'linea' || tipo === 'marketing' || tipo === 'semi' || tipo === 'sedeint' || tipo === 'negocio' || tipo === 'area' // sin reparto por marca
+  const L = tipo === 'linea' || tipo === 'marketing' || tipo === 'semi' || tipo === 'sedeint' || tipo === 'negocio' || tipo === 'corp' || tipo === 'area' // sin reparto por marca
   const [tit, desc, nota] = TEXTO[tipo]
   const set = (i: number, cambio: Partial<Puesto>) => onCambio(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)))
   const enter = (e: KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()

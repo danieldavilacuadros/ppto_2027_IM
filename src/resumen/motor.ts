@@ -1,12 +1,13 @@
 // Resumen para gerencia general: arma el presupuesto de toda la empresa con los mismos motores de los formatos.
 // Vistas: por negocio (→ sede → marca), por sede (→ marca) y por marca (→ sede). Columnas de 13 posiciones: 12 meses y el año.
-import { FORMATOS, NEGOCIOS_N, enlacesHacia001, sumaMarcasA, sumaMarcasB, baseNacionalA, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, type Col, type Datos, type HojaFila } from '../formatos/registro'
+import { FORMATOS, NEGOCIOS_N, netoMktCorp, enlacesHacia001, sumaMarcasA, sumaMarcasB, baseNacionalA, gasMktB, marcasPosventa, mktIfeSede, mktPosvSub, type Col, type Datos, type HojaFila } from '../formatos/registro'
 import { columnsA, lineaA } from '../formatos/fu001a.js'
 import { XU, GS, computeSede, gastosDesdeHistorico } from '../formatos/fu001sede.js'
 import { XS, computeS } from '../formatos/fu004s.js'
 import { XLUB, computeL } from '../formatos/fu006l.js'
 import { X002, compute002, X002S, computeSede002 } from '../formatos/fu002.js'
 import { XSI, computeSI, LINEAS_SI } from '../formatos/fu007s.js'
+import { XC, computeC } from '../formatos/fu005c.js'
 import { estructura, impuestos, type Estructura } from '../formatos/fu003'
 
 export type Serie = number[] // 13: ene…dic, año
@@ -263,7 +264,15 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   rat.lub.push({ sede: null, marca: null, cols: lubC })
   for (const [sd, c] of semi) rat.semi.push({ sede: sd, marca: null, cols: c })
   piezas.push({ sede: null, marca: null, negocio: 'lub', vol: de(lubC, 'barr'), fact: de(lubC, 'fact'), mb: de(lubC, 'mb3'), mc: de(lubC, 'mc'), gs: de(lubC, 'gest') })
-  if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', vol: de(corpC, ops), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')), c1: de(corpC, 'mc'), c3: lineaDe('corp') })
+  // Canal Corporativo: venta de vehículos (FU-005-C, con su marketing de FU-001-B) y su IF&E (FU-001-A «Canal Corporativo»)
+  const vehG = por('FU-005-C', 'total')[0]?.datos
+  if (vehG) {
+    const dv = completar(copia(XC as Datos), vehG)
+    dv.M = { ...dv.M, mktC: netoMktCorp(por('FU-001-B', 'corp')[0]?.datos) }
+    const vc = computeC(dv) as unknown as Col[]
+    piezas.push({ sede: null, marca: null, negocio: 'corp', sub: 'veh', vol: de(vc, 'u'), fact: de(vc, 'venta'), mb: de(vc, 'mb'), mc: de(vc, 'mc'), c1: de(vc, 'mc') })
+  } else avisos.push('Canal Corporativo: aún no se guarda la hoja de venta de vehículos (FU-005-C).')
+  if (corpC) piezas.push({ sede: null, marca: null, negocio: 'corp', sub: 'ife', vol: Z(), fact: de(corpC, ingA), mb: de(corpC, 'mb'), mc: sum(de(corpC, 'mc'), lineaDe('corp')), c1: de(corpC, 'mc'), c3: lineaDe('corp') })
   if (mktG) piezas.push({ sede: null, marca: null, negocio: 'mkt', mc: area, c1: Z(), c3: area })
   // Sede integral (FU-007-S, nivel 2b): costos comunes del local. Mientras la cascada no tenga su propio nivel en el
   // Resumen, se reparten a las piezas de Unidades, IF&E y Posventa de la sede por su facturación del mes.
@@ -376,8 +385,9 @@ export function agrupar(b: Base, f: Filtro): Resumen {
   }
   if (okNeg('corp') && !conSede && !conMarca) {
     const ps = de_('corp')
-    negs.push(ps.length ? { id: 'corp', nombre: 'Canal Corporativo', volTxt: 'operaciones F&I', ...met(ps),
-      nota: 'Por ahora solo su IF&E (con su parte de los gastos de línea); los vehículos (FU-005-C) están pendientes' } : pend('corp', 'Canal Corporativo · vehículos (FU-005-C)', 'unidades'))
+    const veh = ps.some((p) => p.sub === 'veh')
+    negs.push(ps.length ? { id: 'corp', nombre: 'Canal Corporativo', volTxt: 'unidades', ...met(ps),
+      nota: veh ? 'Venta de vehículos (FU-005-C, con su marketing) e IF&E del canal (FU-001-A, con su parte de los gastos de línea)' : 'Por ahora solo su IF&E (con su parte de los gastos de línea); la venta de vehículos (FU-005-C) aún no se guarda' } : pend('corp', 'Canal Corporativo · vehículos (FU-005-C)', 'unidades'))
   }
   const negocioPs = P.filter((p) => p.negocio !== 'mkt')
   // los gastos de sede ya están imputados a cada negocio (en su columna)
@@ -424,7 +434,7 @@ export function agrupar(b: Base, f: Filtro): Resumen {
   const totS: Nodo = { ...filaSede('s|tot', 'Total sedes', sedePs), tipo: 'sub' }
   const extra: Nodo[] = []
   const pl = de_('lub'); if (pl.length) extra.push({ id: 's|lub', nombre: 'Lubricantes (nacional)', fact: suma(pl, 'fact'), cneg: suma(pl, 'mc'), gsede: suma(pl, 'gs'), util: util(pl), tipo: 'ajuste' })
-  const pc = de_('corp'); if (pc.length) extra.push({ id: 's|corp', nombre: 'Canal Corporativo (IF&E)', fact: suma(pc, 'fact'), util: suma(pc, 'mc'), tipo: 'ajuste' })
+  const pc = de_('corp'); if (pc.length) extra.push({ id: 's|corp', nombre: 'Canal Corporativo', fact: suma(pc, 'fact'), util: util(pc), tipo: 'ajuste' })
   if (de_('mkt').length) extra.push({ id: 's|mkt', nombre: 'Marketing · gastos del área', util: area, tipo: 'ajuste' })
   if (conEst) extra.push({ id: 's|est', nombre: 'Estructura de la empresa (FU-003)', util: b.est.total, tipo: 'ajuste' },
     { id: 's|imp', nombre: 'Participación (8 %) e impuesto a la renta (29.5 %)', util: sum(imp!.part, imp!.ir), tipo: 'ajuste' })
