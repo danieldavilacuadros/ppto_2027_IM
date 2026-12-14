@@ -31,9 +31,8 @@ export function filas003(hoja: string, d?: Datos): Fila[] {
       ['pers', 'Total personal', 's', undefined, null, { cls: 'gop' }])
   } else if (hoja === 'conceptos') {
     R.push(['', 'Conceptos de empresa', 'sec'],
-      ['prov', 'Provisión por desvalorización de existencias', 'in', undefined, null, { m: 'prov', ind: 1, note: 'Monto del mes en US$; siempre resta' }],
       ['tcx', 'Exposición al tipo de cambio', 'c', undefined, null, { ind: 1, note: 'Solo aplica en la vista en soles; en US$ va en cero' }],
-      ['cfix', 'Total conceptos de empresa', 's', undefined, null, { cls: 'gop' }])
+      ['cfix', 'Total tipo de cambio', 's', undefined, null, { cls: 'gop', note: 'Las provisiones (stock, scrap, cobranza dudosa) van en Gastos del negocio de cada línea' }])
   }
   G.forEach((g) => {
     R.push(['', g.n || 'Agrupación', 'sec'])

@@ -226,7 +226,7 @@ function filasTotal003(d?: Datos): Fila[] {
     ...(A.areas.length ? A.areas.map((a) => ['a@' + a.id, a.n, 'c', undefined, null, { ind: 1 }] as Fila) : [['est0', 'Aún no hay hojas de área guardadas', 'c', undefined, null, { ind: 1 }] as Fila]),
     ['est', 'Total áreas de backoffice', 's', undefined, null, { cls: 'gop' }],
     ['', 'Conceptos de empresa', 'sec'],
-    ['cfix', 'Provisión de existencias y tipo de cambio', 'c', undefined, null, { ind: 1 }],
+    ['cfix', 'Exposición al tipo de cambio', 'c', undefined, null, { ind: 1 }],
     ...A.grupos.map((g) => ['g_' + g.id, g.n, 'c', undefined, null, { ind: 1 }] as Fila),
     ['con', 'Total conceptos e inversiones', 's', undefined, null, { cls: 'gop' }],
     ['ron', 'Resultado operativo neto (RON)', 's', undefined, null, { cls: 'mc' }],
@@ -239,7 +239,7 @@ const FU003: FormatoDef = {
   id: 'FU-003', nombre: 'Estructura', linea: 'empresa',
   hojas: [
     { id: 'area', nombre: 'Por área', alcance: 'area', descripcion: 'Una hoja por cada área de backoffice. Personal sale siempre (de la tabla de personal); las demás agrupaciones y conceptos los arma el área con «Agregar agrupación» y «Agregar concepto». Montos del mes en US$: siempre restan.' },
-    { id: 'conceptos', nombre: 'Conceptos de empresa', alcance: 'conceptos', descripcion: 'Lo que no pertenece a un área: provisión por desvalorización de existencias, exposición al tipo de cambio (solo en la vista en soles) e inversiones de empresa, un proyecto por concepto. Solo administración.' },
+    { id: 'conceptos', nombre: 'Conceptos de empresa', alcance: 'conceptos', descripcion: 'Lo que no pertenece a un área ni a un negocio: exposición al tipo de cambio (solo en la vista en soles) e inversiones corporativas, un proyecto por concepto. Las provisiones (stock, scrap, cobranza dudosa), los financieros y la carta fianza van en Gastos del negocio de cada línea. Solo administración.' },
     { id: 'total', nombre: 'Total y RON', alcance: 'total', descripcion: 'Calculada: RO de la empresa (Resumen) menos las áreas de backoffice y los conceptos de empresa = RON; luego participación de trabajadores (8 %) e impuesto a la renta (29.5 % del saldo) = resultado del ejercicio. Solo a nivel empresa: no se reparte a sedes ni negocios.' },
   ],
   ejemplo: (h) => ejemplo003(h),
@@ -252,7 +252,7 @@ const FU003: FormatoDef = {
   kpis: (h) => h === 'total'
     ? [['RO de la empresa', 'ro2', 'money'], ['Estructura y conceptos', 'estc', 'money'], ['RON', 'ron', 'money'], ['Resultado del ejercicio', 'rej', 'money']]
     : h === 'area' ? [['Headcount promedio', 'hc', 'int'], ['Personal', 'pers', 'money'], ['Total del área', 'total', 'money']]
-    : [['Provisión y tipo de cambio', 'cfix', 'money'], ['Total conceptos e inversiones', 'total', 'money']],
+    : [['Tipo de cambio', 'cfix', 'money'], ['Total conceptos e inversiones', 'total', 'money']],
 }
 
 // ───────── FU-007-S ─────────
