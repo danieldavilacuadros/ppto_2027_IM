@@ -109,6 +109,6 @@ export const FILAS=[
     ['via','Viajes (solo de marcas)','in',81,null,{m:'viajes',ind:1}],
     ['gop','Gastos de operación','s',84,null,{cls:'gop'}],
     ['gop','','p'],
-    ['mc','Margen de contribución (MC)','s',87,null,{cls:'mc',note:'No incluye los gastos comunes de la sede (esos van en el RO)'}],
+    ['mc','Margen de contribución de la marca (MC)','s',87,null,{cls:'mc',note:'Es el MC de la marca. Los gastos de la sede, la sede integral y los del negocio también entran al MC (en el consolidado y en el Resumen). Después del MC solo van los gastos generales (FU-003)'}],
     ['mc','','p']
   ];

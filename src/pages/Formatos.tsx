@@ -362,7 +362,7 @@ export default function Formatos() {
         nt = cs.length ? `Referencia: ${cs.length} hoja${cs.length === 1 ? '' : 's'} de Posventa (FU-002) de esta sede y marca` : 'Referencia: esta marca no tiene hojas de Posventa (FU-002) en la sede'
       }
     } else if (fmt.id === 'FU-003' && hoja.id === 'total' && cat) {
-      // RO de la empresa (motor del Resumen) − áreas de backoffice − conceptos de empresa = RON → participación e IR
+      // MC de la empresa (motor del Resumen) − gastos generales (áreas de backoffice y conceptos de empresa) = RON → participación e IR
       const base = await cargarDatosResumen()
       const b = calcularBase(base.hojas, base.hist, base.meses, cat.sedes, cat.marcas, ife)
       const r = agrupar(b, { sedes: [], marcas: [], negocios: [] })
@@ -387,7 +387,7 @@ export default function Formatos() {
         c.ron = ron[i]; c.part = imp.part[i]; c.ir = imp.ir[i]; c.rej = imp.rej[i]
         return c
       })
-      nt = est.hay ? `Áreas con montos: ${est.areas.length}${est.conceptos ? ' · conceptos de empresa guardados' : ' · sin conceptos de empresa guardados'} · IF&E ${ife ? 'integrado' : 'independiente'}` : 'Aún no hay hojas de FU-003 guardadas: el RON es igual al RO de la empresa'
+      nt = est.hay ? `Áreas con montos: ${est.areas.length}${est.conceptos ? ' · conceptos de empresa guardados' : ' · sin conceptos de empresa guardados'} · IF&E ${ife ? 'integrado' : 'independiente'}` : 'Aún no hay hojas de FU-003 guardadas: el RON es igual al MC de la empresa'
     } else if (fmt.id === 'FU-001-B' && hoja.id === 'total') {
       const { data: hs } = await sb().from('hojas').select('datos').match({ formato: 'FU-001-B', hoja: 'marca', anio: ANIO })
       if (hs && hs.length) { d.S = sumaMarcasB(hs.map((h) => completar(FORMATOS[2].ejemplo('marca'), h.datos as Partial<Datos>))); nt = `Marketing de marcas: suma de ${hs.length} hoja${hs.length === 1 ? '' : 's'} guardada${hs.length === 1 ? '' : 's'}` }

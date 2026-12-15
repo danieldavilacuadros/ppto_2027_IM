@@ -112,7 +112,7 @@ const FU001: FormatoDef = {
   tablaPersonal: (h) => h === 'sede',
   nivel: ([id, , t, , , ex = {}]) => (t === 's' || id === 'u' || id === 'venta') ? 1 : ex.l2 ? 2 : (ex.ind || t === 'po') ? 3 : 2,
   pct: ([id, , , , , ex = {}], c) => ex.part ? c[id] : c[id] / c.venta,
-  kpis: (h) => h === 'sede' ? [['Unidades 2027', 'u', 'int'], ['Contribución del negocio', 'cneg', 'money'], ['Gastos de la sede', 'gsede', 'money'], ['RO de la sede 2027', 'usede', 'money']] : [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Gastos de operación', 'gop', 'money'], ['Margen de contribución (MC)', 'mc', 'money']],
+  kpis: (h) => h === 'sede' ? [['Unidades 2027', 'u', 'int'], ['Margen de las marcas', 'cneg', 'money'], ['Gastos de la sede', 'gsede', 'money'], ['MC de la sede 2027', 'usede', 'money']] : [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Gastos de operación', 'gop', 'money'], ['Margen de contribución (MC)', 'mc', 'money']],
 }
 
 // ───────── FU-001-A ─────────
@@ -180,7 +180,7 @@ const FU004S: FormatoDef = {
   tablaPersonal: () => true,
   nivel: ([id, , t, , , ex = {}]) => (t === 's' || ['u', 'venta'].includes(id)) ? 1 : (t === 'g' || ex.l2) ? 2 : 3,
   pct: ([id], c) => c[id] / c.venta,
-  kpis: () => [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['RO · Seminuevos', 'usede', 'money']],
+  kpis: () => [['Unidades 2027', 'u', 'int'], ['Venta 2027', 'venta', 'money'], ['MB 3', 'mb3', 'money'], ['Margen directo', 'mc', 'money'], ['MC · Seminuevos', 'usede', 'money']],
 }
 
 // ───────── FU-006-L ─────────
@@ -194,7 +194,7 @@ const FU006L: FormatoDef = {
   calcular: (_h, d) => computeL(d) as unknown as Col[],
   nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
   pct: ([id], c) => c[id] / c.fact,
-  kpis: () => [['Barriles 2027', 'barr', 'int'], ['Facturación bruta', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ro', 'money']],
+  kpis: () => [['Barriles 2027', 'barr', 'int'], ['Facturación bruta', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen directo', 'mc', 'money'], ['Margen de contribución (MC)', 'ro', 'money']],
 }
 
 // ───────── FU-002 ─────────
@@ -212,7 +212,7 @@ const FU002: FormatoDef = {
   tablaPersonal: (h) => h === 'sede',
   nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
   pct: ([id, , , , , ex = {}], c) => ex.part ? c[id] : c[id] / c.fact,
-  kpis: (h) => h === 'sede' ? [['Facturación 2027', 'fact', 'money'], ['MC · Σ marcas', 'mc', 'money'], ['Gastos de Posventa en la sede', 'gsede', 'money'], ['RO de Posventa en la sede', 'usede', 'money']] : [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen de contribución (MC)', 'mc', 'money'], ['Resultado operativo (RO)', 'ron', 'money']],
+  kpis: (h) => h === 'sede' ? [['Facturación 2027', 'fact', 'money'], ['MC de las marcas', 'ron', 'money'], ['Gastos de Posventa en la sede', 'gsede', 'money'], ['MC de Posventa en la sede', 'usede', 'money']] : [h === 'taller' ? ['Pasos vehiculares', 'pasos', 'int'] : ['MB 1 · Transacción', 'mb1', 'money'], ['Facturación', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen directo', 'mc', 'money'], ['Margen de contribución (MC)', 'ron', 'money']],
 }
 
 // ───────── FU-003 ─────────
@@ -220,13 +220,13 @@ function filasTotal003(d?: Datos): Fila[] {
   const A = d?.A ?? { areas: [], grupos: [] }
   return [
     ['', 'Resultado de los negocios', 'sec'],
-    ['ro', 'RO de los negocios · todas las sedes, Corporativo y Lubricantes', 's', undefined, null, { src: 'Resumen' }],
+    ['ro', 'MC de los negocios antes del área de marketing · sedes, Seminuevos, Lubricantes y Canal Corporativo', 's', undefined, null, { src: 'Resumen' }],
     ['mkt', 'Marketing · gastos del área (FU-001-B)', 'c', undefined, null, { ind: 1, src: 'FU-001-B' }],
-    ['ro2', 'RO de la empresa', 's', undefined, null, { cls: 'mc' }],
-    ['', 'Estructura · áreas de backoffice', 'sec'],
+    ['ro2', 'Margen de contribución (MC) de la empresa', 's', undefined, null, { cls: 'mc' }],
+    ['', 'Gastos generales · áreas de backoffice', 'sec'],
     ...(A.areas.length ? A.areas.map((a) => ['a@' + a.id, a.n, 'c', undefined, null, { ind: 1 }] as Fila) : [['est0', 'Aún no hay hojas de área guardadas', 'c', undefined, null, { ind: 1 }] as Fila]),
     ['est', 'Total áreas de backoffice', 's', undefined, null, { cls: 'gop' }],
-    ['', 'Conceptos de empresa', 'sec'],
+    ['', 'Gastos generales · conceptos de empresa', 'sec'],
     ['cfix', 'Exposición al tipo de cambio', 'c', undefined, null, { ind: 1 }],
     ...A.grupos.map((g) => ['g_' + g.id, g.n, 'c', undefined, null, { ind: 1 }] as Fila),
     ['con', 'Total conceptos e inversiones', 's', undefined, null, { cls: 'gop' }],
@@ -241,7 +241,7 @@ const FU003: FormatoDef = {
   hojas: [
     { id: 'area', nombre: 'Por área', alcance: 'area', descripcion: 'Una hoja por cada área de backoffice. Personal sale siempre (de la tabla de personal); las demás agrupaciones y conceptos los arma el área con «Agregar agrupación» y «Agregar concepto». Montos del mes en US$: siempre restan.' },
     { id: 'conceptos', nombre: 'Conceptos de empresa', alcance: 'conceptos', descripcion: 'Lo que no pertenece a un área ni a un negocio: exposición al tipo de cambio (solo en la vista en soles) e inversiones corporativas, un proyecto por concepto. Las provisiones (stock, scrap, cobranza dudosa), los financieros y la carta fianza van en Gastos del negocio de cada línea. Solo administración.' },
-    { id: 'total', nombre: 'Total y RON', alcance: 'total', descripcion: 'Calculada: RO de la empresa (Resumen) menos las áreas de backoffice y los conceptos de empresa = RON; luego participación de trabajadores (8 %) e impuesto a la renta (29.5 % del saldo) = resultado del ejercicio. Solo a nivel empresa: no se reparte a sedes ni negocios.' },
+    { id: 'total', nombre: 'Total y RON', alcance: 'total', descripcion: 'Calculada: MC de la empresa (Resumen) menos los gastos generales (áreas de backoffice y conceptos de empresa) = RON; luego participación de trabajadores (8 %) e impuesto a la renta (29.5 % del saldo) = resultado del ejercicio. En el Resumen, los gastos generales se reparten por facturación a todas las líneas, marcas y sedes.' },
   ],
   ejemplo: (h) => ejemplo003(h),
   filas: (h, d) => h === 'total' ? filasTotal003(d) : filas003(h, d),
@@ -251,7 +251,7 @@ const FU003: FormatoDef = {
   nivel: ([, , t]) => t === 's' ? 1 : 3,
   pct: ([id], c) => c[id] / (c.ro2 || 1),
   kpis: (h) => h === 'total'
-    ? [['RO de la empresa', 'ro2', 'money'], ['Estructura y conceptos', 'estc', 'money'], ['RON', 'ron', 'money'], ['Resultado del ejercicio', 'rej', 'money']]
+    ? [['MC de la empresa', 'ro2', 'money'], ['Gastos generales', 'estc', 'money'], ['RON', 'ron', 'money'], ['Resultado del ejercicio', 'rej', 'money']]
     : h === 'area' ? [['Headcount promedio', 'hc', 'int'], ['Personal', 'pers', 'money'], ['Total del área', 'total', 'money']]
     : [['Tipo de cambio', 'cfix', 'money'], ['Total conceptos e inversiones', 'total', 'money']],
 }

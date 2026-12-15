@@ -101,9 +101,9 @@ export function rowsL(){
     ['','Gastos de operación','sec'],
     ...grp('rem','Remuneraciones',35),...grp('servG','Servicios varios',42),...grp('mkt','Marketing',51),...grp('repr','Representación',58),
     ['gop','Gastos de operación','s',null,null,{cls:'gop'}],
-    ['mc','Margen de contribución','s',64,null,{cls:'mc'}],['mc','% sobre la facturación bruta','p'],
+    ['mc','Margen directo (antes de los gastos propios del negocio)','s',64],['mc','% sobre la facturación bruta','p'],
     ['','Gastos propios del negocio','sec'],
     ...grp('alq','Alquiler',68),...grp('depm','Depreciación y mantenimiento',73),...grp('sbas','Servicios básicos',79),...grp('fin','Financieros',86),
     ['gest','Gastos propios del negocio','s',null,null,{cls:'gop'}],
-    ['ro','Resultado operativo (RO)','s',91,null,{cls:'mc'}],['ro','% sobre la facturación bruta','p']];
+    ['ro','Margen de contribución (MC)','s',91,null,{cls:'mc',note:'Después del MC solo van los gastos generales (FU-003)'}],['ro','% sobre la facturación bruta','p']];
 }

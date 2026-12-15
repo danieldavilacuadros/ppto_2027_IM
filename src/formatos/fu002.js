@@ -72,10 +72,10 @@ export function rows002(){
     ['','Gastos directos de la línea','sec'],
     ...GRUPOS.flatMap(([gid,lab])=>grp(gid,lab)),
     ['gdir','Gastos directos de la línea','s',54,null,{cls:'gop'}],
-    ['mc','Margen de contribución (MC)','s',56,null,{cls:'mc',note:'No incluye los gastos comunes de la sede (esos van en el RO)'}],['mc','% sobre la facturación','p'],
+    ['mc','Margen directo (antes de los gastos indirectos)','s',56],['mc','% sobre la facturación','p'],
     ['','Gastos indirectos','sec'],
     ...grp('ind','Gastos indirectos'),
-    ['ron','Resultado operativo (RO)','s',70,null,{cls:'mc',note:'MC menos los gastos indirectos de la sede'}],['ron','% sobre la facturación','p']];
+    ['ron','Margen de contribución (MC)','s',70,null,{cls:'mc',note:'Todos los gastos de la línea, también los indirectos. Después del MC solo van los gastos generales (FU-003)'}],['ron','% sobre la facturación','p']];
 }
 
 // ───────── Consolidado de Posventa por sede (nivel 2a de la cascada) ─────────
@@ -128,20 +128,20 @@ export function rowsSede002(marcas){
     ['bonos','Bonos de marca','c',null,null,Object.assign({ind:1},sum)],
     ['mb3','MB 3 · Margen bruto total','s'],['mb3','% sobre la facturación','p'],
     ['gdir','Gastos directos de las marcas','c',null,null,Object.assign({ind:1},sum)],
-    ['mc','Margen de contribución (MC) · Σ marcas','s',null,null,{cls:'mc'}],['mc','% sobre la facturación','p'],
-    ...SUBS002.map(([sb,n])=>['mc@'+sb,'MC · '+n,'c',null,null,{ind:1,l2:1}]),
+    ['mc','Margen directo · Σ marcas','s'],['mc','% sobre la facturación','p'],
+    ...SUBS002.map(([sb,n])=>['mc@'+sb,'Margen directo · '+n,'c',null,null,{ind:1,l2:1}]),
     ['ind','Gastos indirectos de las hojas de marca (referencia)','c',null,null,Object.assign({ind:1,note:'Lo que hoy está en los indirectos de cada hoja. Los gastos del local (luz, vigilancia, alquiler) irán a la sede integral'},sum)],
-    ['ron','RO de las marcas · Σ hojas','s'],
+    ['ron','MC de las marcas · Σ hojas','s'],
     ['','Gastos de Posventa en la sede · no son de una marca','sec'],
     ['gpers','Personal de Posventa de la sede','g'],
     ['plan','Tabla de personal (jefe de Posventa, personal compartido entre marcas)','c',null,null,{ind:1,src:'Tabla de personal'}]];
   GRUPOS_SEDE.forEach(([g,n])=>{ R.push([g,n,'g']);
     GS_SEDE.filter(x=>x[2]===g).forEach(([id,lab])=>R.push([id,lab,'in',null,null,{ind:1,m:id,note:'Solo cargos directos de Posventa; en blanco si no hay'}])); });
   R.push(['gsede','Gastos de Posventa en la sede','s',null,null,{cls:'gop'}],
-    ['usede','RO de Posventa en la sede','s',null,null,{cls:'mc'}],['usede','% sobre la facturación','p'],
+    ['usede','Margen de contribución (MC) de Posventa en la sede','s',null,null,{cls:'mc',note:'Después del MC solo van los gastos generales (FU-003)'}],['usede','% sobre la facturación','p'],
     ['','Reparto a las marcas · por su facturación de Posventa (y dentro de la marca, a Repuestos, Taller y PyP por facturación)','sec']);
   marcas.forEach(m=>{ R.push(['part@'+m,'Participación en la facturación · '+m,'p',null,null,{part:1}]);
     R.push(['asig@'+m,'Gastos de Posventa de la sede asignados · '+m,'c',null,null,{ind:1}]);
-    R.push(['um@'+m,'RO · '+m,'c',null,null,{ind:1,l2:1}]); });
+    R.push(['um@'+m,'MC · '+m,'c',null,null,{ind:1,l2:1}]); });
   return R;
 }

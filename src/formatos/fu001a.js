@@ -137,7 +137,7 @@ export function rowsA(k){
         ['viajes','Viajes (solo de marcas)','in',72,null,{ind:1,m:'viajes'}],
         ['atenc','Atenciones a bancos y aseguradoras','in',73,null,{ind:1,m:'atenc'}],
         ['gastos','Gastos propios IF&E','s',52,null,{cls:'gop'}],
-        ['mc','Margen de contribución IF&E (MC)','s',75,null,{cls:'mc',note:'No incluye los gastos comunes de la sede (esos van en el RO)'}],
+        ['mc','Margen de contribución IF&E (MC)','s',75,null,{cls:'mc',note:'Los gastos comunes de la sede también entran al MC (en el consolidado y en el Resumen). Después del MC solo van los gastos generales (FU-003)'}],
         ['pctI','% sobre ingresos IF&E (intermediación + venta de equipamiento)','p']
       );
     }

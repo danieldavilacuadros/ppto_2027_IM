@@ -114,12 +114,12 @@ export function rowsS(){
     ['via','Viajes','in',null,null,{ind:1,m:'viajes',note:'Monto del mes (US$, en negativo)'}],
     ['gop','Gastos de operación','s',null,null,{cls:'gop'}],
     ['gop','','p'],
-    ['mc','Margen de contribución','s',null,null,{cls:'mc'}],
+    ['mc','Margen directo (antes de los gastos de la sede)','s'],
     ['mc','','p'],
     ['','Gastos de la sede · Seminuevos','sec'],
     ['plan','Tabla de personal (coordinador, gerente comercial…)','c',null,null,{ind:1,src:'Tabla de personal'}]];
   GRUPOS.forEach(([g,n])=>{ R.push([g,n,'g']);
     GS.filter(x=>x[2]===g).forEach(([id,lab])=>R.push([id,lab,'in',null,null,{ind:1,m:id,note:'Monto del mes (US$, en negativo)'}])); });
-  R.push(['gsede','Gastos de la sede','s',null,null,{cls:'gop'}],['usede','Resultado operativo (RO) · Seminuevos','s',null,null,{cls:'mc'}],['usede','','p']);
+  R.push(['gsede','Gastos de la sede','s',null,null,{cls:'gop'}],['usede','Margen de contribución (MC) · Seminuevos','s',null,null,{cls:'mc',note:'Después del MC solo van los gastos generales (FU-003)'}],['usede','','p']);
   return R;
 }

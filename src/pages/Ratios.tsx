@@ -16,7 +16,7 @@ const F = (id: string) => FORMATOS.find((f) => f.id === id)!
 /** cada negocio: su hoja, la base de los % y las filas extra que no están en la hoja */
 const NEGS: Record<NegR, { nombre: string; fmt: string; hoja: string; base: string; baseTxt: string; vol: string; volTxt: string; linea: string; marcas: boolean; extra: Fila[] }> = {
   unid: { nombre: 'Unidades', fmt: 'FU-001', hoja: 'marca', base: 'venta', baseTxt: 'venta de unidades', vol: 'u', volTxt: 'unidad', linea: 'unidades', marcas: true,
-    extra: [['', 'Después de la marca', 'sec'], ['_gs', 'Gastos de la sede (reparto por facturación)', 'c', undefined, null, { ind: 1 }], ['_ro', 'Resultado operativo (RO)', 's', undefined, null, { cls: 'mc' }]] },
+    extra: [['', 'Después de la marca', 'sec'], ['_gs', 'Gastos de la sede (reparto por facturación)', 'c', undefined, null, { ind: 1 }], ['_ro', 'Margen de contribución (MC) con gastos de sede', 's', undefined, null, { cls: 'mc' }]] },
   posv: { nombre: 'Posventa', fmt: 'FU-002', hoja: 'rep', base: 'fact', baseTxt: 'facturación', vol: 'pasos', volTxt: 'paso', linea: 'posventa', marcas: true, extra: [] },
   ife: { nombre: 'IF&E', fmt: 'FU-001-A', hoja: 'marca', base: '_ing', baseTxt: 'ingresos de IF&E (intermediación + venta de equipamiento)', vol: 'u', volTxt: 'unidad', linea: 'ife', marcas: true,
     extra: [['', 'Gastos de IF&E', 'sec'], ['_ing', 'Ingresos de IF&E (base)', 'c', undefined, null, { ind: 1 }], ['_carga', 'Gastos de IF&E de la sede y de línea (reparto por margen)', 'c', undefined, null, { ind: 1 }], ['_mcife', 'Margen de contribución IF&E (MC)', 's', undefined, null, { cls: 'mc' }]] },

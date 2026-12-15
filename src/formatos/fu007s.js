@@ -1,6 +1,6 @@
 // Motor de FU-007-S (Sede integral, nivel 2b de la cascada): una hoja por sede con los costos comunes del local
 // (alquiler, depreciación del local, luz, agua, vigilancia, limpieza…) y el personal compartido (jefe de sede…).
-// Llega al RO de la sede. Participan las líneas que comparten el local: Unidades, IF&E y Posventa. Seminuevos,
+// Entra al MC de la sede (estructura v2: todo gasto que no es general va al MC). Participan las líneas que comparten el local: Unidades, IF&E y Posventa. Seminuevos,
 // Canal Corporativo y Lubricantes cargan sus propios costos de local y no participan.
 // Reparto de referencia (vista tradicional): a cada línea por su facturación del mes.
 /* eslint-disable */
@@ -51,7 +51,7 @@ export function rowsSI(lineas){
     ['plan','Tabla de personal (jefe de sede, administración, caja…)','c',null,null,{ind:1,src:'Tabla de personal'}]];
   GRUPOS_SI.forEach(([g,n])=>{ R.push([g,n,'g']);
     GSI.filter(x=>x[2]===g).forEach(([id,lab,,note])=>R.push([id,lab,'in',null,null,Object.assign({ind:1,m:id},note?{note}:{})])); });
-  R.push(['gsi','Gastos de la sede integral','s',null,null,{cls:'gop',note:'Se restan una sola vez en la sede: RO de la sede = Σ RO de sus líneas − este total'}],
+  R.push(['gsi','Gastos de la sede integral','s',null,null,{cls:'gop',note:'Se restan una sola vez en la sede y entran al MC de sus líneas, repartidos por facturación'}],
     ['','Reparto de referencia (vista tradicional) · por facturación de cada línea en la sede','sec'],
     ['fact','Facturación de las líneas que comparten el local','c',null,null,{src:'Resumen'}]);
   (lineas||[]).forEach(([l,n])=>{ R.push(['part@'+l,'Participación en la facturación · '+n,'p',null,null,{part:1}]);
