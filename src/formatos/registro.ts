@@ -187,7 +187,7 @@ const FU004S: FormatoDef = {
 const FU006L: FormatoDef = {
   id: 'FU-006-L', nombre: 'Lubricantes', linea: 'lubricantes',
   hojas: [
-    { id: 'total', nombre: 'Lubricantes · nacional', alcance: 'total', descripcion: 'Una sola hoja nacional, un solo negocio (sin sedes): volumen y facturación, MB 1 (con el flete de compra T1) a MB 3, y todos los gastos del negocio (remuneraciones directas, de sede y de negocio, marketing, representación, servicios, alquiler, depreciación, servicios básicos, otros y financieros) hasta el margen de contribución. Los gastos generales los reparte el Resumen. Ingresos en positivo; costos y gastos en negativo.' },
+    { id: 'total', nombre: 'Lubricantes · nacional', alcance: 'total', descripcion: 'Una sola hoja nacional, un solo negocio (sin sedes): volumen y facturación, MB 1 (con el flete de compra T1) a MB 3, y todos los gastos del negocio, con los mismos grupos que Unidades, Posventa y Seminuevos (cargas del personal, marketing, gestión de tienda, gastos financieros, gastos de representación, alquileres, servicios básicos y depreciación), hasta el margen de contribución. Los gastos generales los reparte el Resumen. Ingresos en positivo; costos y gastos en negativo.' },
   ],
   ejemplo: () => copia(XLUB as Datos),
   filas: () => rowsL() as Fila[],
