@@ -154,7 +154,6 @@ const FU001B: FormatoDef = {
     { id: 'total', nombre: 'Marketing total', alcance: 'total', descripcion: 'Suma el neto de todas las sedes y marcas y carga una sola vez los gastos del área de marketing, que van a FU-003. El personal del área se carga en la tabla de personal de abajo.' },
     { id: 'fin', nombre: 'Financiamiento', alcance: 'marca', descripcion: 'Gasto de marketing de intermediación financiera por sede y marca, mes a mes. Se suma a los gastos del consolidado de IF&E de la sede (fila «Marketing de financiamiento»).' },
     { id: 'acc', nombre: 'Accesorios', alcance: 'marca', descripcion: 'Gasto de marketing de accesorios por sede y marca, mes a mes. Se suma a los gastos del consolidado de IF&E de la sede (fila «Marketing de accesorios»).' },
-    { id: 'semi', nombre: 'Seminuevos', alcance: 'sede', sedes: ['AREQUIPA'], descripcion: 'Gasto de marketing de Seminuevos, mes a mes. Se suma al marketing de la hoja de Seminuevos (FU-004-S), aparte del % del MB 1.' },
     { id: 'posv', nombre: 'Posventa', alcance: 'marca', sedes: ['AREQUIPA', 'CUSCO', 'ICA', 'JULIACA'], descripcion: 'Gasto de marketing de Posventa por sede y marca (Repuestos, Taller y PyP juntos), mes a mes. Se reparte entre los tres según su facturación y se suma a su marketing (FU-002), aparte de «Publicidad».' },
   ],
   ejemplo: (h) => copia((XB as Record<string, Datos>)[h]),

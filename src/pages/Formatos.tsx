@@ -298,9 +298,6 @@ export default function Formatos() {
         d.B = baseNacionalA(sedes, corp, marcas, ife)
         nt = `Base nacional: ${base}${ejGastos}`
       }
-    } else if (fmt.id === 'FU-004-S') {
-      const hb = await hojasMktB(['semi'], sedeOk)
-      enl = { mktB: gasMktB(hb[0]?.datos) }
     } else if (fmt.id === 'FU-005-C') {
       // marketing del canal: neto de la hoja «Canal Corporativo» de FU-001-B
       const { data: mc } = await sb().from('hojas').select('datos').match({ formato: 'FU-001-B', hoja: 'corp', sede: '*', alcance: 'corp', anio: ANIO }).maybeSingle()

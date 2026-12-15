@@ -175,7 +175,6 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
   for (const sd of (FORMATOS.find((f) => f.id === 'FU-004-S')?.sedes ?? [])) {
     if (!semiG.has(sd)) avisos.push(`Seminuevos ${sd}: aún no se guarda la hoja; se muestran los valores del Excel de referencia.`)
     const ds = completar(copia(XS as Datos), semiG.get(sd))
-    ds.M = { ...ds.M, mktB: gasMktB(hojasB.find((x) => x.hoja === 'semi' && x.sede === sd)?.datos) }
     semi.set(sd, computeS(ds) as unknown as Col[])
   }
 
