@@ -10,7 +10,7 @@ import { GS, GRUPOS } from './fu001sede.js';
 const Z13=()=>Array(13).fill(0), R13=(a)=>[...Array(12).fill(a),0];
 /** Ejemplo: valores del Excel (Arequipa) */
 export const XS={
-  P:{ticket:17000,margen:0.05,interplaza:-0.012,alqImp:-0.07,alqRep:-0.1,placaV:0,placaC:-100,
+  P:{ticket:17000,margen:0.05,fleteCli:0,interplaza:-0.012,alqImp:-0.07,alqRep:-0.1,placaV:0,placaC:-100,
      ventasVend:17,comV:-0.19,tasF:1.5,tasKpi:18,sueldoT:-385,comT:-0.19,lab:0.4,equipoHC:-55,
      mkt:-0.12,lavado:-4,repLocal:-50,agua:-125,seguridad:-880,limpieza:-440,tasa:0.08,sobre:0.15,stockF:1.5,tc:3.4},
   M:Object.assign({
@@ -27,7 +27,7 @@ export const XS={
 function linea(P,m){
   const r={}, u=Number(m.units)||0;
   r.u=u; r.venta=P.ticket*u; r.mb1=r.venta*P.margen; r.costo=r.mb1-r.venta;
-  r.fint=P.interplaza*r.venta; r.flet=r.fint; r.mb2=r.mb1+r.flet;
+  r.fc=(Number(P.fleteCli)||0)*u; r.fint=P.interplaza*r.venta; r.flet=r.fc+r.fint; r.mb2=r.mb1+r.flet;
   r.alqIng=Number(m.alqIng)||0; r.soat=Number(m.soat)||0; r.gps=Number(m.gps)||0;
   r.alqImp=P.alqImp*r.alqIng; r.alqRep=P.alqRep*r.alqIng;
   r.alqGas=r.soat+r.gps+r.alqImp+r.alqRep; r.alqV=r.alqIng+r.alqGas; // alqGas: no confundir con el grupo «alqG» de los gastos de la sede
@@ -71,7 +71,9 @@ export function rowsS(){
     ['mb1','MB 1 · Teórico','s',null,{k:'margen',f:'pct',e:1,note:'Margen teórico sobre la venta'}],
     ['mb1','','p'],
     ['','Margen bruto','sec'],
-    ['fint','(−) Flete interplaza','c',null,{k:'interplaza',f:'pct',e:1,note:'% de la venta'}],
+    ['flet','Fletes y cobro al cliente','g'],
+    ['fc','(+) Flete cobrado al cliente','c',null,{k:'fleteCli',f:'num',e:1,note:'US$ por unidad que se cobra al cliente'},{ind:1}],
+    ['fint','(−) Flete interplaza','c',null,{k:'interplaza',f:'pct',e:1,note:'% de la venta'},{ind:1}],
     ['mb2','MB 2 · Con gastos','s'],
     ['mb2','','p'],
     ['alqV','Alquileres vehiculares','g'],
