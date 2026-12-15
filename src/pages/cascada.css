@@ -6,8 +6,8 @@
 .cas-paso b{font-size:18px;font-variant-numeric:tabular-nums}
 .cas-paso em{font-style:normal;font-size:12px;color:var(--muted)}
 .cas-paso span{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.cas-paso.n1{border-top-color:#C98B1D}.cas-paso.n2a{border-top-color:#2F5BD3}.cas-paso.n2b{border-top-color:#1E7A4C}
-.cas-paso.n3{border-top-color:#8A4B12}.cas-paso.n4{border-top-color:#6B4FA0}
+.cas-paso.p-mb{border-top-color:#C98B1D}.cas-paso.p-gn{border-top-color:#2F5BD3}.cas-paso.p-mc{border-top-color:#1E7A4C}
+.cas-paso.p-gg{border-top-color:#6B4FA0}
 .cas-paso.ron{background:#1F1D1A;color:#F6F5F1;border-color:#1F1D1A;border-top-color:#C98B1D}
 .cas-paso.ron small,.cas-paso.ron em,.cas-paso.ron span{color:#CFC9BD}
 .cas-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}

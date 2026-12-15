@@ -3,26 +3,28 @@ import { sb } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { useCatalogo } from '../lib/catalogo'
 import { usePermisos } from '../lib/permisos'
-import { calcularBase, agrupar, type Pieza, type Serie } from '../resumen/motor'
+import { calcularBase, type Serie } from '../resumen/motor'
+import { calcularCascada, type Tradicional } from '../resumen/cascada'
 import { cargarDatosResumen, type DatosResumen } from '../resumen/cargar'
 import './presupuesto.css'
 import CascadaVista from './CascadaVista'
 
 // ───────────────────────── Vista por sede (datos en vivo del motor del Resumen, IF&E independiente) ─────────────────────────
-type Neg = 'unid' | 'posv' | 'fin' | 'semi' | 'lub'
-type Met = 'vol' | 'fact' | 'mb' | 'mc' | 'ro' | 'ron' | 'rej'
-type Valores = [number | null, number, number, number, number] // volumen, facturación, MB, MC, RO (año)
-const NEG: Record<Neg, string> = { unid: 'Unidades', posv: 'Posventa', fin: 'Financiamiento', semi: 'Seminuevos', lub: 'Lubricantes' }
-const COL: Record<Neg, string> = { unid: '#C98B1D', posv: '#2F5BD3', fin: '#1E7A4C', semi: '#7A6F5F', lub: '#8A4B12' }
-const VOL: Record<Neg, string | null> = { unid: 'Unidades', posv: 'Pasos', fin: null, semi: 'Unidades', lub: 'Barriles' }
-const MET: Record<Met, string> = { vol: 'Volumen', fact: 'Facturación', mb: 'MB', mc: 'MC', ro: 'RO', ron: 'RON', rej: 'Resul. Ejercicio' }
-/** líneas de cada negocio; RON y Resultado del Ejercicio son solo de la empresa */
-const DE_NEG: Met[] = ['vol', 'fact', 'mb', 'mc', 'ro']
-const CON_PCT: Met[] = ['mb', 'mc', 'ro']
+type Neg = 'unid' | 'posv' | 'fin' | 'semi' | 'lub' | 'corp'
+type Met = 'vol' | 'fact' | 'mb' | 'mc' | 'gg' | 'ron' | 'rej'
+type Valores = [number | null, number, number, number, number, number] // volumen, facturación, MB, MC, gastos generales, RON (año)
+const NEG: Record<Neg, string> = { unid: 'Unidades', posv: 'Posventa', fin: 'Financiamiento', semi: 'Seminuevos', lub: 'Lubricantes', corp: 'Canal Corporativo' }
+const COL: Record<Neg, string> = { unid: '#C98B1D', posv: '#2F5BD3', fin: '#1E7A4C', semi: '#7A6F5F', lub: '#8A4B12', corp: '#3F6E8C' }
+const VOL: Record<Neg, string | null> = { unid: 'Unidades', posv: 'Pasos', fin: null, semi: 'Unidades', lub: 'Barriles', corp: 'Unidades' }
+const MET: Record<Met, string> = { vol: 'Volumen', fact: 'Facturación', mb: 'MB', mc: 'MC', gg: 'Gastos generales', ron: 'RON', rej: 'Resul. Ejercicio' }
+/** líneas de cada negocio; el resultado del ejercicio es solo de la empresa */
+const DE_NEG: Met[] = ['vol', 'fact', 'mb', 'mc', 'gg', 'ron']
+const CON_PCT: Met[] = ['mb', 'mc', 'gg', 'ron']
 const DE_SEDE: Neg[] = ['unid', 'posv', 'fin']
 const ORDEN = ['AREQUIPA', 'CUSCO', 'ICA', 'JULIACA', 'TRUJILLO', 'PIURA']
-const INI: Record<string, string> = { AREQUIPA: 'AQ', CUSCO: 'CU', ICA: 'IC', JULIACA: 'JU', TRUJILLO: 'TR', PIURA: 'PI', Seminuevos: 'SN', Lubricantes: 'LU' }
-const NEG_PIEZA: Partial<Record<Pieza['negocio'], Neg>> = { unidades: 'unid', posv: 'posv', ife: 'fin', semi: 'semi', lub: 'lub' }
+const INI: Record<string, string> = { AREQUIPA: 'AQ', CUSCO: 'CU', ICA: 'IC', JULIACA: 'JU', TRUJILLO: 'TR', PIURA: 'PI', Seminuevos: 'SN', Lubricantes: 'LU', 'Canal Corporativo': 'CC' }
+const SOLOS = ['Seminuevos', 'Lubricantes', 'Canal Corporativo']
+const NEG_FILA: Record<string, Neg> = { unidades: 'unid', posv: 'posv', ife: 'fin', semi: 'semi', lub: 'lub', corp: 'corp' }
 
 const nombre = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 const fmt = (v: number | null) => v == null ? '–' : (v < 0 ? '(' : '') + Math.abs(Math.round(v)).toLocaleString('en-US') + (v < 0 ? ')' : '')
@@ -31,26 +33,28 @@ const pct = (a: number, b: number) => b ? (a / b * 100).toLocaleString('en-US', 
 const leer = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(v) ? v as string[] : [] } catch { return [] } }
 const guardarLS = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
 
-/** Suma las piezas del motor por tarjeta (sede o negocio sin sede) y negocio. */
+/** Suma las operaciones de la cascada (MC, gastos generales y RON ya asignados) por tarjeta (sede o negocio sin sede) y negocio. */
 /** negocios que se abren por marca al hacer clic en su título */
 const POR_MARCA: Neg[] = ['unid', 'posv', 'fin']
-const vacio = (n: Neg): Valores => [n === 'fin' ? null : 0, 0, 0, 0, 0]
-function sumar(v: Valores, p: Pieza) {
-  if (v[0] != null) v[0] += Number(p.vol?.[12]) || 0
-  v[1] += Number(p.fact?.[12]) || 0; v[2] += Number(p.mb?.[12]) || 0; v[3] += Number(p.mc?.[12]) || 0
-  v[4] += (Number(p.mc?.[12]) || 0) + (Number(p.gs?.[12]) || 0) // RO = MC + gastos de sede (en negativo)
+const vacio = (n: Neg): Valores => [n === 'fin' ? null : 0, 0, 0, 0, 0, 0]
+function sumar(v: Valores, t: Tradicional) {
+  if (v[0] != null) v[0] += Number(t.vol[12]) || 0
+  v[1] += t.fact[12]; v[2] += t.mb[12]; v[3] += t.mc[12]; v[4] += t.gg[12]; v[5] += t.ron[12]
 }
-function armarDatos(piezas: Pieza[]) {
+/** tarjeta de la operación: su sede, o Seminuevos / Lubricantes / Canal Corporativo (que no tienen sede) */
+const tarjetaDe = (t: Tradicional) => t.negocio === 'semi' ? 'Seminuevos' : t.negocio === 'lub' ? 'Lubricantes' : t.negocio === 'corp' ? 'Canal Corporativo' : t.sede
+function armarDatos(filas: Tradicional[]) {
   const D: Record<string, Partial<Record<Neg, Valores>>> = {}
   /** sede → negocio → marca (solo Unidades, Posventa y Financiamiento) */
   const DM: Record<string, Partial<Record<Neg, Record<string, Valores>>>> = {}
-  for (const p of piezas) {
-    const n = NEG_PIEZA[p.negocio]; if (!n) continue
-    const t = n === 'semi' ? 'Seminuevos' : n === 'lub' ? 'Lubricantes' : p.sede; if (!t) continue
-    sumar((D[t] ??= {})[n] ??= vacio(n), p)
-    if (POR_MARCA.includes(n)) { const m = p.marca ?? 'Sin marca'; sumar(((DM[t] ??= {})[n] ??= {})[m] ??= vacio(n), p) }
+  for (const f of filas) {
+    // el IF&E del Canal Corporativo va como Financiamiento dentro de su tarjeta
+    const n = f.negocio === 'corp' && f.sub === 'ife' ? 'fin' : NEG_FILA[f.negocio]; if (!n) continue
+    const t = tarjetaDe(f)
+    sumar((D[t] ??= {})[n] ??= vacio(n), f)
+    if (POR_MARCA.includes(n) && f.negocio !== 'corp') { const m = f.marca ?? 'Sin marca'; sumar(((DM[t] ??= {})[n] ??= {})[m] ??= vacio(n), f) }
   }
-  const sedes = Object.keys(D).filter((s) => s !== 'Seminuevos' && s !== 'Lubricantes')
+  const sedes = Object.keys(D).filter((s) => !SOLOS.includes(s))
     .sort((a, b) => (ORDEN.indexOf(a) + 1 || 99) - (ORDEN.indexOf(b) + 1 || 99) || a.localeCompare(b))
   return { D, DM, sedes }
 }
@@ -82,7 +86,7 @@ function Multi<K extends string>({ id, titulo, todos, items, sel, onCambio, abie
   )
 }
 
-function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armarDatos> | null; error: string; emp: { ron: Serie | null; rej: Serie | null }; propio: boolean }) {
+function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armarDatos> | null; error: string; emp: { ron: Serie | null; rej: Serie | null; hayEst: boolean }; propio: boolean }) {
   const [fNeg, setFNeg] = useState<Neg[]>(() => leer('ppto-sis-fneg') as Neg[])
   const [fSede, setFSede] = useState<string[]>(() => leer('ppto-sis-fsede'))
   const [fMet, setFMet] = useState<Met[]>(() => leer('ppto-sis-fmet') as Met[])
@@ -111,7 +115,7 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
   const filtros = datos && (
     <section className="pp-filtros" aria-label="Filtros">
       <Multi id="neg" titulo="Negocio" todos="Todos los negocios" items={Object.entries(NEG) as [Neg, string][]} sel={fNeg} onCambio={setFNeg} abierto={abierto} setAbierto={setAbierto} />
-      <Multi id="sede" titulo="Sede" todos="Todas las sedes" items={[...datos.sedes.map((s) => [s, nombre(s)] as [string, string]), ['sin', 'Sin sede (Seminuevos y Lubricantes)']]}
+      <Multi id="sede" titulo="Sede" todos="Todas las sedes" items={[...datos.sedes.map((s) => [s, nombre(s)] as [string, string]), ['sin', 'Sin sede (Seminuevos, Lubricantes y Canal Corporativo)']]}
         sel={fSede} onCambio={setFSede} abierto={abierto} setAbierto={setAbierto} />
       <Multi id="met" titulo="Mostrar" todos="Todos los valores" items={Object.entries(MET) as [Met, string][]} sel={fMet} onCambio={setFMet} abierto={abierto} setAbierto={setAbierto} />
     </section>
@@ -126,17 +130,17 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
   const armar = (s: string) => {
     const negs = (Object.keys(NEG) as Neg[]).filter((n) => okNeg(n) && D[s]?.[n])
     const pend = sedes.includes(s) && !propio ? DE_SEDE.filter((n) => okNeg(n) && !D[s]?.[n]) : []
-    const t = [1, 2, 3, 4].map((i) => negs.reduce((a, n) => a + (D[s][n]![i] as number), 0))
-    return { s, negs, pend, fact: t[0], mb: t[1], mc: t[2], ro: t[3] }
+    const t = [1, 2, 3, 4, 5].map((i) => negs.reduce((a, n) => a + (D[s][n]![i] as number), 0))
+    return { s, negs, pend, fact: t[0], mb: t[1], mc: t[2], gg: t[3], ron: t[4] }
   }
   const cards = sedes.filter(okSede).map(armar).filter((c) => c.negs.length || c.pend.length)
-  const solos = okSede('sin') ? ['Seminuevos', 'Lubricantes'].filter((s) => D[s]).map(armar).filter((c) => c.negs.length) : []
+  const solos = okSede('sin') ? SOLOS.filter((s) => D[s]).map(armar).filter((c) => c.negs.length) : []
   const todas = [...cards, ...solos]
-  const T = todas.reduce((a, c) => ({ fact: a.fact + c.fact, mb: a.mb + c.mb, mc: a.mc + c.mc, ro: a.ro + c.ro }), { fact: 0, mb: 0, mc: 0, ro: 0 })
+  const T = todas.reduce((a, c) => ({ fact: a.fact + c.fact, mb: a.mb + c.mb, mc: a.mc + c.mc, gg: a.gg + c.gg, ron: a.ron + c.ron }), { fact: 0, mb: 0, mc: 0, gg: 0, ron: 0 })
   const uni = cards.reduce((a, c) => a + (c.negs.includes('unid') ? (D[c.s].unid![0] ?? 0) : 0), 0)
   const maxF = Math.max(...todas.map((c) => c.fact), 1)
   const negsG = (Object.keys(NEG) as Neg[]).filter((n) => todas.some((c) => c.negs.includes(n)))
-  const G: Partial<Record<Neg, Valores>> = Object.fromEntries(negsG.map((n) => [n, [0, 1, 2, 3, 4].map((i) =>
+  const G: Partial<Record<Neg, Valores>> = Object.fromEntries(negsG.map((n) => [n, [0, 1, 2, 3, 4, 5].map((i) =>
     i === 0 && n === 'fin' ? null : todas.reduce((a, c) => a + (c.negs.includes(n) ? Number(D[c.s][n]![i]) || 0 : 0), 0)) as Valores]))
 
   const tarjeta = (c: { s: string; negs: Neg[]; pend: Neg[]; fact: number }, vals: Partial<Record<Neg, Valores>>, pos: string, cls: string, maxi: number, titulo: string) => (
@@ -160,14 +164,11 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
           </div>
         )
       })}
-      {cls === 'global' && !propio && mets.some((m) => m === 'ron' || m === 'rej') && (
+      {cls === 'global' && !propio && mets.includes('rej') && (
         <div className="pp-neg pp-empresa" style={{ ['--c' as string]: '#1F1E1B' }}>
           <b>Empresa</b>
-          {(['ron', 'rej'] as Met[]).filter((m) => mets.includes(m)).map((m) => {
-            const v = m === 'ron' ? emp.ron : emp.rej
-            return v && todos ? <div key={m} className="pp-kv"><i>{MET[m]}</i><span className={v[12] < 0 ? 'n' : ''}>{fmt(v[12])}</span><em className={'pp-pct' + (v[12] < 0 ? ' n' : '')}>{pct(v[12], T.fact)}</em></div>
-              : <div key={m} className="pp-kv"><i>{MET[m]}</i><span className="pv">{v ? 'Solo empresa' : 'Pendiente'}</span><em className="pp-pct pp-pp">%</em></div>
-          })}
+          {emp.rej && todos ? <div className="pp-kv"><i>{MET.rej}</i><span className={emp.rej[12] < 0 ? 'n' : ''}>{fmt(emp.rej[12])}</span><em className={'pp-pct' + (emp.rej[12] < 0 ? ' n' : '')}>{pct(emp.rej[12], T.fact)}</em></div>
+            : <div className="pp-kv"><i>{MET.rej}</i><span className="pv">{emp.rej ? 'Solo empresa' : 'Pendiente'}</span><em className="pp-pct pp-pp">%</em></div>}
         </div>
       )}
     </article>
@@ -196,7 +197,7 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
         <div className="pp-det-cab pp-anim" style={{ ['--i' as string]: 0 }}>
           <button type="button" className="pp-volver" onClick={() => ir(null)}>‹ Volver a las sedes</button>
           <div><h2>{titulo} · {NEG[n]} <span>por marca</span></h2>
-            <p>{lista.length} marca{lista.length === 1 ? '' : 's'} · {mill(tot[1])} de facturación · RO {mill(tot[4])} ({pct(tot[4], tot[1])})</p></div>
+            <p>{lista.length} marca{lista.length === 1 ? '' : 's'} · {mill(tot[1])} de facturación · MC {mill(tot[3])} ({pct(tot[3], tot[1])}) · RON {mill(tot[5])} ({pct(tot[5], tot[1])})</p></div>
         </div>
         <div className="pp-marcas">
           {lista.map(([m, v], k) => (
@@ -228,10 +229,9 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
           <div className="pp-kpi oro"><span>Facturación</span><b>{mill(T.fact)}</b><i>{todas.length} etiqueta{todas.length === 1 ? '' : 's'} visibles</i></div>
           <div className="pp-kpi"><span>MB</span><b>{mill(T.mb)}</b><i><strong>{pct(T.mb, T.fact)}</strong> de la facturación</i></div>
           <div className="pp-kpi"><span>MC</span><b>{mill(T.mc)}</b><i><strong>{pct(T.mc, T.fact)}</strong> de la facturación</i></div>
-          <div className="pp-kpi"><span>RO</span><b>{mill(T.ro)}</b><i><strong>{pct(T.ro, T.fact)}</strong> de la facturación</i></div>
-          {!propio && <>{emp.ron && todos ? <div className="pp-kpi"><span>RON</span><b>{mill(emp.ron[12])}</b><i>Toda la empresa · después de estructura</i></div>
-            : <div className="pp-kpi pend"><span>RON</span><b>{emp.ron ? 'Solo empresa' : 'Pendiente'}</b><i>{emp.ron ? 'Quita los filtros para verlo' : 'Falta cargar FU-003 Estructura'}</i></div>}
-          {emp.rej && todos ? <div className="pp-kpi"><span>Resul. Ejercicio</span><b>{mill(emp.rej[12])}</b><i>Tras 8% participación y 29.5% IR</i></div>
+          <div className="pp-kpi"><span>Gastos generales</span><b>{mill(T.gg)}</b><i>{emp.hayEst ? <><strong>{pct(T.gg, T.fact)}</strong> · FU-003 por facturación</> : 'Falta cargar FU-003'}</i></div>
+          <div className="pp-kpi"><span>RON</span><b>{mill(T.ron)}</b><i><strong>{pct(T.ron, T.fact)}</strong> de la facturación</i></div>
+          {!propio && <>{emp.rej && todos ? <div className="pp-kpi"><span>Resul. Ejercicio</span><b>{mill(emp.rej[12])}</b><i>Tras 8% participación y 29.5% IR</i></div>
             : <div className="pp-kpi pend"><span>Resul. Ejercicio</span><b>{emp.rej ? 'Solo empresa' : 'Pendiente'}</b><i>RON − 8% participación − 29.5% IR</i></div>}</>}
           {okNeg('unid') && uni > 0 && <div className="pp-kpi"><span>Vehículos nuevos</span><b>{fmt(uni)}</b><i>unidades en el año</i></div>}
         </div>
@@ -245,7 +245,7 @@ function PorSede({ datos, error, emp, propio }: { datos: ReturnType<typeof armar
         </div>
       ) : <p className="pp-vacio">No hay datos para esta combinación: Seminuevos y Lubricantes no tienen sede. Cambia el negocio o la sede.</p>}
       <p className="pp-aviso"><b>Versión 1 del presupuesto</b> · Montos aproximados, aún pendientes de afinar gastos y costos.</p>
-      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. MB = margen final (MB3). <b>MC</b> = margen de contribución: no incluye los gastos comunes de la sede. <b>RO</b> = resultado operativo: MC menos los gastos de la sede. <b>RON</b> = RO de la empresa menos las áreas de backoffice, la provisión por valorización de existencias, la exposición al tipo de cambio (solo en la vista en soles) y las inversiones por proyecto (FU-003 Estructura); se calcula solo para toda la empresa, sin filtros. <b>Resultado del ejercicio</b> = RON menos 8% de participación de trabajadores y 29.5% de impuesto a la renta sobre el saldo (sin impuestos si el RON es negativo). % de MB, MC y RO sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente, sin Canal Corporativo; no tiene gastos de sede, así que su RO es igual a su MC. Seminuevos y Lubricantes no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
+      <p className="pp-nota">Cifras en vivo: salen de lo que cada responsable guardó en los formatos. MB = margen final (MB3). <b>MC</b> = margen de contribución: MB menos todos los gastos del negocio que no son gastos generales (directos, de la línea en la sede, la sede integral con alquiler y depreciación, los gastos nacionales del negocio, provisiones y el área de marketing). <b>Gastos generales</b> = FU-003 (áreas de backoffice y conceptos de empresa), repartidos por facturación a todas las líneas, marcas y sedes. <b>RON</b> = MC menos los gastos generales. <b>Resultado del ejercicio</b> = RON menos 8% de participación de trabajadores y 29.5% de impuesto a la renta sobre el saldo; se calcula solo para toda la empresa, sin filtros. % sobre la facturación de cada negocio. Posventa = Repuestos + Taller + PyP (pasos de Taller). Financiamiento = IF&amp;E en modo independiente (en el Canal Corporativo, su IF&amp;E). Seminuevos, Lubricantes y Canal Corporativo no tienen sede. «Global» suma todo lo que muestran los filtros.</p>
     </>
   )
 }
@@ -386,25 +386,21 @@ export default function Presupuesto() {
   const perm = usePermisos()
   const { esGerente } = useSesion()
   const propio = perm.listo && !esGerente && !(perm.esAdmin && !perm.previa)
+  const cas = useMemo(() => b ? calcularCascada(b) : null, [b])
   const datos = useMemo(() => {
-    if (!b || !perm.listo) return null
-    if (!propio) return armarDatos(b.piezas)
-    const LIN: Partial<Record<Pieza['negocio'], string>> = { unidades: 'unidades', ife: 'ife', posv: 'posventa', semi: 'seminuevos', lub: 'lubricantes' }
-    const mias = b.piezas.filter((p) => {
-      const l = LIN[p.negocio]; if (!l) return false
-      if (p.negocio === 'lub') return perm.ver('lubricantes', '*', 'total')
-      if (p.negocio === 'semi') return perm.ver('seminuevos', p.sede ?? '*', '*')
-      return perm.ver(l, p.sede ?? '*', p.marca ?? '*') || perm.ver(l, p.sede ?? '*', '*')
-    }).map((p) => {
-      // los gastos comunes de la sede solo los ve quien ve el consolidado de la sede: si no, RO = MC
-      const l = LIN[p.negocio]!
-      return (p.negocio === 'unidades' || p.negocio === 'ife') && !perm.ver(l, p.sede ?? '*', '*') ? { ...p, gs: undefined } : p
-    })
-    return armarDatos(mias)
+    if (!cas || !perm.listo) return null
+    if (!propio) return armarDatos(cas.tradicional)
+    const LIN: Record<string, string> = { unidades: 'unidades', ife: 'ife', posv: 'posventa', semi: 'seminuevos', lub: 'lubricantes' }
+    return armarDatos(cas.tradicional.filter((t) => {
+      const l = LIN[t.negocio], sd = t.sedeHoja ?? '*'; if (!l) return false
+      if (t.negocio === 'lub') return perm.ver('lubricantes', '*', 'total')
+      if (t.negocio === 'semi') return perm.ver('seminuevos', sd, '*')
+      return perm.ver(l, sd, t.marca ?? '*') || perm.ver(l, sd, '*')
+    }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [b, perm.listo, propio, perm.verComo?.id])
-  // RON y resultado del ejercicio: solo para toda la empresa (con FU-003 cargado)
-  const emp = useMemo(() => { const k = b ? agrupar(b, { sedes: [], marcas: [], negocios: [] }).kpi : null; return { ron: k?.ron ?? null, rej: k?.rej ?? null } }, [b])
+  }, [cas, perm.listo, propio, perm.verComo?.id])
+  // resultado del ejercicio: solo para toda la empresa
+  const emp = useMemo(() => ({ ron: cas?.niveles.ron ?? null, rej: cas?.niveles.rej ?? null, hayEst: !!cas?.hayEst }), [cas])
 
   return (
     <div className="pp">
