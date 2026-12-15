@@ -104,7 +104,7 @@ function CuadroNegocio({ c }: { c: Cascada }) {
     <div className="sheet-wrap"><table className="sheet cas-t cas-cuadro">
       <thead><tr><th className="c-rub">2027</th>{cols.map((x) => <th key={x.id} colSpan={2} className={x.id === 'global' ? 'c-yr' : ''}>{x.nombre}</th>)}</tr></thead>
       <tbody>{R.map(([n, k, p]) => (
-        <tr key={k} className={k === 'ron' || k === 'rej' ? 'cas-total' : k === 'mc' ? 'cas-sub' : k === 'gg' ? 'cas-gasto' : 'cas-op'}>
+        <tr key={k} className={k === 'mc' || k === 'rej' ? 'cas-total' : k === 'ron' ? 'cas-sub' : k === 'gg' ? 'cas-gasto' : 'cas-op'}>
           <td className="c-rub">{n}</td>
           {cols.map((x) => { const v = x[k] as number; return [
             <td key={x.id} className={x.id === 'global' ? 'c-yr' : ''}>{n0(v)}</td>,
