@@ -7,6 +7,7 @@ import type { Acceso, Jefatura } from '../lib/tipos'
 import { VerComoSelector } from '../components/VerComo'
 import { hojasDeAcceso } from './config/Avance'
 import { FORMATOS } from '../formatos/registro'
+import { Avisos } from '../components/Avisos'
 
 /** Resumen de lo que ve y edita el usuario conectado; administración puede «ver como» otro usuario. */
 export default function Inicio() {
@@ -69,6 +70,7 @@ function ResumenPermisos({ perfilId }: { perfilId: string }) {
       {misJefaturas.length > 0 && (
         <p className="muted">Jefe de: {misJefaturas.map((j) => <span key={j.id} className="tg e" style={{ marginRight: 4 }}>{j.nombre} · {j.sede}</span>)}</p>
       )}
+      <Avisos lineas={[...new Set(accesos.map((a) => a.linea))]} />
       <MiAvance accesos={accesos} />
       <div className="grid-cards">
         {(cat?.lineas ?? []).filter((l) => accesos.some((a) => a.linea === l.id)).map((l) => {

@@ -14,6 +14,7 @@ import { filas001DesdeHistorico, promedioMensual } from '../formatos/historico'
 import { GS, gastosDesdeHistorico, histSede } from '../formatos/fu001sede.js'
 import Agrupaciones from '../components/Agrupaciones'
 import { cargarDatosResumen } from '../resumen/cargar'
+import { Avisos } from '../components/Avisos'
 import { calcularBase, agrupar, factLineasSede } from '../resumen/motor'
 import { impuestos, porSede003 } from '../formatos/fu003'
 
@@ -555,6 +556,7 @@ export default function Formatos() {
       </div>
 
       <p className="muted">{hoja.descripcion}</p>
+      <Avisos lineas={[fmt.linea]} />
 
       {!opciones ? <p className="muted">Cargando…</p> : opciones.sedes.length === 0 ? (
         <div className="card"><p className="muted">{perm.previa
