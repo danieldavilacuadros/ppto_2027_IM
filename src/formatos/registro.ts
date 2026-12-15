@@ -187,14 +187,14 @@ const FU004S: FormatoDef = {
 const FU006L: FormatoDef = {
   id: 'FU-006-L', nombre: 'Lubricantes', linea: 'lubricantes',
   hojas: [
-    { id: 'total', nombre: 'Lubricantes · nacional', alcance: 'total', descripcion: 'Una sola hoja nacional (2027): volumen y facturación B2C y B2B, márgenes MB 1 a MB 3, gastos de operación hasta el margen de contribución y gastos propios del negocio hasta el resultado operativo. Ingresos en positivo; costos y gastos en negativo.' },
+    { id: 'total', nombre: 'Lubricantes · nacional', alcance: 'total', descripcion: 'Una sola hoja nacional, un solo negocio (sin sedes): volumen y facturación, MB 1 (con el flete de compra T1) a MB 3, y todos los gastos del negocio (remuneraciones directas, de sede y de negocio, marketing, representación, servicios, alquiler, depreciación, servicios básicos, otros y financieros) hasta el margen de contribución. Los gastos generales los reparte el Resumen. Ingresos en positivo; costos y gastos en negativo.' },
   ],
   ejemplo: () => copia(XLUB as Datos),
   filas: () => rowsL() as Fila[],
   calcular: (_h, d) => computeL(d) as unknown as Col[],
   nivel: ([, , t]) => t === 's' ? 1 : t === 'g' ? 2 : 3,
   pct: ([id], c) => c[id] / c.fact,
-  kpis: () => [['Barriles 2027', 'barr', 'int'], ['Facturación bruta', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Margen directo', 'mc', 'money'], ['Margen de contribución (MC)', 'ro', 'money']],
+  kpis: () => [['Barriles 2027', 'barr', 'int'], ['Facturación bruta', 'fact', 'money'], ['MB 3', 'mb3', 'money'], ['Gastos del negocio', 'gop', 'money'], ['Margen de contribución (MC)', 'mc', 'money']],
 }
 
 // ───────── FU-002 ─────────

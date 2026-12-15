@@ -257,13 +257,13 @@ export function calcularBase(hojas: HojaBD[], histSede: Map<string, { cuenta: st
     for (const p of piezas) if (p.negocio === 'posv' && p.sede === cs.sede && p.marca && p.sub)
       p.gs = sum(p.gs, de(cc, 'asig@' + p.marca + '@' + p.sub))
   }
-  // Lubricantes (FU-006-L): una hoja nacional; sus gastos propios (alquiler, depreciación, servicios, fianza) van como gastos de sede del negocio
+  // Lubricantes (FU-006-L): una hoja nacional, un solo negocio; su MC ya lleva todos sus gastos (estructura v2)
   const lubG = por('FU-006-L', 'total')[0]?.datos
   if (!lubG) avisos.push('Lubricantes: aún no se guarda la hoja; se muestran los valores del Excel de referencia.')
   const lubC = computeL(completar(copia(XLUB as Datos), lubG)) as unknown as Col[]
   rat.lub.push({ sede: null, marca: null, cols: lubC })
   for (const [sd, c] of semi) rat.semi.push({ sede: sd, marca: null, cols: c })
-  piezas.push({ sede: null, marca: null, negocio: 'lub', vol: de(lubC, 'barr'), fact: de(lubC, 'fact'), mb: de(lubC, 'mb3'), mc: de(lubC, 'mc'), gs: de(lubC, 'gest') })
+  piezas.push({ sede: null, marca: null, negocio: 'lub', vol: de(lubC, 'barr'), fact: de(lubC, 'fact'), mb: de(lubC, 'mb3'), mc: de(lubC, 'mc') })
   // Canal Corporativo: venta de vehículos (FU-005-C, con su marketing de FU-001-B) y su IF&E (FU-001-A «Canal Corporativo»)
   const vehG = por('FU-005-C', 'total')[0]?.datos
   if (vehG) {
