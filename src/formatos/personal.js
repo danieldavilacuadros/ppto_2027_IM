@@ -5,7 +5,7 @@
 // Costo mensual en US$ (negativo): (fijo + variable) ÷ TC, más el costo laboral y los equipos por persona.
 // El costo laboral y los equipos son factores de empresa (factores.ts), iguales para todos: ctx.lab ya no se usa.
 // ctx: {mb[12], prima{sede:[12]}, tc, marcas:[{marca, venta[12]}]}
-// Puesto.nivel: nivel de la cascada ('1','2a','2b','3','4'); por ahora solo se guarda.
+// Puesto.nivel: 'mc' (margen de contribución del negocio) o 'gg' (gasto general); los valores antiguos '1'…'3' cuentan como 'mc' y '4' como 'gg'. Por ahora solo se guarda.
 import { FACTORES } from './factores';
 export function costoPlan(filas,ctx){
   const tc=Number(ctx.tc)||3.4, z=()=>Array(12).fill(0);

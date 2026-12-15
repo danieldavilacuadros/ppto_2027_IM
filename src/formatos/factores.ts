@@ -7,15 +7,14 @@ export type Factores = { lab: number; eq: number }
 export const FACTORES_DEFECTO: Factores = { lab: 0.4, eq: 55 }
 export const FACTORES: Factores = { ...FACTORES_DEFECTO }
 
-/** Niveles de la cascada a los que puede pertenecer un puesto. */
+/** A dónde va el costo de un puesto (estructura v2, 15/12/2026): al margen de contribución del negocio o a los gastos generales. */
 export const NIVELES = [
-  ['1', '1 · Operación'],
-  ['2a', '2a · Línea en la sede'],
-  ['2b', '2b · Sede integral'],
-  ['3', '3 · Negocio'],
-  ['4', '4 · Empresa'],
+  ['mc', 'Negocio · MC'],
+  ['gg', 'Gasto general'],
 ] as const
 export type NivelPuesto = (typeof NIVELES)[number][0]
+/** Los puestos guardados con los niveles anteriores de la cascada ('1', '2a', '2b', '3' → MC; '4' → gasto general). */
+export const nivelV2 = (v: string | undefined, defecto: NivelPuesto): NivelPuesto => v === 'mc' || v === 'gg' ? v : v === '4' ? 'gg' : v ? 'mc' : defecto
 
 let version = 0
 const oyentes = new Set<(v: number) => void>()

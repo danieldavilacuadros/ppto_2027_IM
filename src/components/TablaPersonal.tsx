@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { Puesto } from '../formatos/registro'
 import { money, pct } from './Hoja'
-import { FACTORES, NIVELES } from '../formatos/factores'
+import { FACTORES, NIVELES, nivelV2 } from '../formatos/factores'
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic']
 const TIPOS: [Puesto['tipo'], string][] = [['ninguno', 'Sin variable'], ['pctMB', '% del MB IF&E'], ['pctPrima', '% de primas netas'], ['pctFijo', '% del fijo (bono)'], ['monto', 'Monto fijo S/ al mes']]
@@ -28,8 +28,8 @@ const TEXTO = {
     'Montos en soles: se pasan a dólares con el TC y se les suma el costo laboral y los equipos por persona (factores de empresa). Suma a los gastos del área, que van a FU-003. La tabla la ve quien ve la hoja Marketing total.'],
 } as const
 const TIPOS_DE = { area: ['ninguno', 'pctFijo', 'monto'], linea: ['ninguno', 'pctMB', 'pctPrima', 'pctFijo', 'monto'], sede: ['ninguno', 'pctMB', 'pctFijo', 'monto'], marketing: ['ninguno', 'pctFijo', 'monto'], usede: ['ninguno', 'pctFijo', 'monto'], posv: ['ninguno', 'pctFijo', 'monto'], sedeint: ['ninguno', 'pctFijo', 'monto'], negocio: ['ninguno', 'pctFijo', 'monto'], corp: ['ninguno', 'pctFijo', 'monto'], semi: ['ninguno', 'pctMB', 'pctFijo', 'monto'] } as const
-/** Nivel de la cascada que toma un puesto si no se elige otro. */
-export const NIVEL_DEFECTO = { linea: '3', sede: '2a', usede: '2a', posv: '2a', sedeint: '2b', negocio: '3', corp: '1', semi: '2a', marketing: '3', area: '4' } as const
+/** A dónde va el costo del puesto si no se elige otro: MC del negocio, o gasto general en las áreas de FU-003. */
+export const NIVEL_DEFECTO = { linea: 'mc', sede: 'mc', usede: 'mc', posv: 'mc', sedeint: 'mc', negocio: 'mc', corp: 'mc', semi: 'mc', marketing: 'mc', area: 'gg' } as const
 const leer = (s: string) => { const v = parseFloat(String(s).replace(/,/g, '').replace('%', '')); return isFinite(v) ? v : 0 }
 const suma = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const titulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
@@ -79,7 +79,7 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
       </div>
       <div className="sheet-wrap">
         <table className="sheet tpers-t">
-          <thead><tr><th>Cargo</th><th>Nombre (opcional)</th><th>Fijo mensual S/</th><th>Variable</th><th>Desde</th><th>Hasta</th><th title="Nivel de la cascada al que va el costo del puesto">Nivel</th>{S && <th>Sede</th>}
+          <thead><tr><th>Cargo</th><th>Nombre (opcional)</th><th>Fijo mensual S/</th><th>Variable</th><th>Desde</th><th>Hasta</th><th title="A dónde va el costo del puesto: al margen de contribución del negocio o a los gastos generales">Va a</th>{S && <th>Sede</th>}
             {!L && <th>Reparto por marca</th>}<th className="n">Costo 2027 US$</th>{editable && <th />}</tr></thead>
           <tbody>
             {filas.length === 0 && <tr><td colSpan={(L ? 9 : 10) + (S ? 1 : 0)} className="muted">Sin puestos todavía{editable ? ': usa «Agregar puesto».' : '.'}</td></tr>}
@@ -110,7 +110,7 @@ export default function TablaPersonal({ tipo, filas, marcas, tc, costo, editable
                   </td>
                   <td>{selMes(f.desde || 1, (n) => set(i, { desde: n }), 'Desde')}</td>
                   <td>{selMes(f.hasta || 12, (n) => set(i, { hasta: n }), 'Hasta')}</td>
-                  <td><select className="cin borde" value={f.nivel ?? NIVEL_DEFECTO[tipo]} disabled={!editable} aria-label={`Nivel de ${f.cargo}`} onChange={(e) => set(i, { nivel: e.target.value })}>
+                  <td><select className="cin borde" value={nivelV2(f.nivel, NIVEL_DEFECTO[tipo])} disabled={!editable} aria-label={`A dónde va el costo de ${f.cargo}`} onChange={(e) => set(i, { nivel: e.target.value })}>
                     {NIVELES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></td>
                   {S && <td><select className="cin borde" value={f.sedeA ?? ''} disabled={!editable} aria-label={`Sede de ${f.cargo}`} onChange={(e) => set(i, { sedeA: e.target.value })}>
                     <option value="">General</option>{sedes!.map((sd) => <option key={sd} value={sd}>{sd.charAt(0) + sd.slice(1).toLowerCase()}</option>)}</select></td>}

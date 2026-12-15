@@ -15,7 +15,7 @@ export type Col = Record<string, number>
 export type Puesto = {
   cargo: string; nombre?: string; fijo: number; tipo: 'ninguno' | 'pctMB' | 'pctPrima' | 'pctFijo' | 'monto'; val: number
   desde: number; hasta: number
-  /** nivel de la cascada: '1' operación, '2a' línea en la sede, '2b' sede integral, '3' negocio, '4' empresa */
+  /** a dónde va el costo: 'mc' margen de contribución del negocio, 'gg' gasto general (valores antiguos '1'…'4') */
   nivel?: string
   /** FU-003: sede del puesto ('' = General) */ sedeA?: string; pSede?: string; pDesde?: number; pResto?: number; rep?: 'auto' | Record<string, number>
 }
@@ -282,7 +282,7 @@ const ejemploN = (): Datos => ({ P: { tc: 3.4, lab: 0.4, eq: 55 }, M: {}, T: [],
 const FU008N: FormatoDef = {
   id: 'FU-008-N', nombre: 'Gastos del negocio', linea: 'negocio',
   hojas: NEGOCIOS_N.map(([k, n]) => ({ id: k, nombre: n, alcance: k as Alcance,
-    descripcion: `Gastos nacionales de ${n} (nivel 3 de la cascada): no son de una sede ni de una marca. Personal del negocio en la tabla de personal (gerente, jefes multisede, analistas), financieros (carta fianza, bancos), provisiones (stock, scrap, cobranza dudosa), inversiones del negocio y otros. Las agrupaciones y conceptos se arman libremente. Montos del mes en US$: siempre restan.` })),
+    descripcion: `Gastos nacionales de ${n} (entran a su margen de contribución): no son de una sede ni de una marca. Personal del negocio en la tabla de personal (gerente, jefes multisede, analistas), financieros (carta fianza, bancos), provisiones (stock, scrap, cobranza dudosa), inversiones del negocio y otros. Las agrupaciones y conceptos se arman libremente. Montos del mes en US$: siempre restan.` })),
   ejemplo: () => ejemploN(),
   filas: (_h, d) => filas003('area', d).map((f) => f[0] === 'total' ? ['total', 'Total de gastos del negocio', 's', undefined, null, { cls: 'mc' }] as Fila : f),
   calcular: (_h, d) => calcular003('area', d),
